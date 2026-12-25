@@ -1,5 +1,7 @@
 # Swing Livre
 
+> Este repositório também tem o [Carro Livre](carro-app/README.md), app para Hyundai com Bluelink.
+
 App Android que transforma o celular em raquete de tênis, padel ou pickleball. Gratuito, sem conta, sem anúncios, sem internet e sem limite de uso.
 
 - **Treino livre**: som no impacto, tipo de golpe, efeito e velocidade estimada

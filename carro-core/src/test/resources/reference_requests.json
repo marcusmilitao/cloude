@@ -1,0 +1,452 @@
+{
+ "cached": [
+  {
+   "body": "",
+   "headers": {
+    "accept": "application/json, text/plain, */*",
+    "accept-encoding": "br;q=1.0, gzip;q=0.9, deflate;q=0.8",
+    "accept-language": "pt-BR;q=1.0, en-US;q=0.9",
+    "authorization": "Bearer ACCESS",
+    "ccsp-application-id": "513a491a-0d7c-4d6a-ac03-a2df127d73b0",
+    "ccsp-device-id": "DEVICE",
+    "ccuccs2protocolsupport": "0",
+    "connection": "keep-alive",
+    "content-type": "application/json; charset=UTF-8",
+    "host": "br-ccapi.hyundai.com.br",
+    "offset": "-3",
+    "user-agent": "BR_BlueLink/1.0.14 (com.hyundai.bluelink.br; build:10132; iOS 18.4.0) Alamofire/5.9.1"
+   },
+   "method": "GET",
+   "path": "/api/v1/spa/vehicles/CAR/ccs2/carstatus/latest",
+   "query": {}
+  }
+ ],
+ "cars": [
+  {
+   "body": "",
+   "headers": {
+    "accept": "application/json, text/plain, */*",
+    "accept-encoding": "br;q=1.0, gzip;q=0.9, deflate;q=0.8",
+    "accept-language": "pt-BR;q=1.0, en-US;q=0.9",
+    "authorization": "Bearer ACCESS",
+    "ccsp-application-id": "513a491a-0d7c-4d6a-ac03-a2df127d73b0",
+    "ccsp-device-id": "DEVICE",
+    "ccuccs2protocolsupport": "0",
+    "connection": "keep-alive",
+    "content-type": "application/json; charset=UTF-8",
+    "host": "br-ccapi.hyundai.com.br",
+    "offset": "-3",
+    "user-agent": "BR_BlueLink/1.0.14 (com.hyundai.bluelink.br; build:10132; iOS 18.4.0) Alamofire/5.9.1"
+   },
+   "method": "GET",
+   "path": "/api/v1/spa/vehicles",
+   "query": {}
+  }
+ ],
+ "commandResult": [
+  {
+   "body": "",
+   "headers": {
+    "accept": "application/json, text/plain, */*",
+    "accept-encoding": "br;q=1.0, gzip;q=0.9, deflate;q=0.8",
+    "accept-language": "pt-BR;q=1.0, en-US;q=0.9",
+    "authorization": "Bearer ACCESS",
+    "ccsp-application-id": "513a491a-0d7c-4d6a-ac03-a2df127d73b0",
+    "ccsp-device-id": "DEVICE",
+    "ccuccs2protocolsupport": "0",
+    "connection": "keep-alive",
+    "content-type": "application/json; charset=UTF-8",
+    "host": "br-ccapi.hyundai.com.br",
+    "offset": "-3",
+    "user-agent": "BR_BlueLink/1.0.14 (com.hyundai.bluelink.br; build:10132; iOS 18.4.0) Alamofire/5.9.1"
+   },
+   "method": "GET",
+   "path": "/api/v1/spa/notifications/CAR/records",
+   "query": {}
+  }
+ ],
+ "day": [
+  {
+   "body": "{\"tripPeriodType\": 1, \"setTripDay\": \"20261224\"}",
+   "headers": {
+    "accept": "application/json, text/plain, */*",
+    "accept-encoding": "br;q=1.0, gzip;q=0.9, deflate;q=0.8",
+    "accept-language": "pt-BR;q=1.0, en-US;q=0.9",
+    "authorization": "Bearer ACCESS",
+    "ccsp-application-id": "513a491a-0d7c-4d6a-ac03-a2df127d73b0",
+    "ccsp-device-id": "DEVICE",
+    "ccuccs2protocolsupport": "0",
+    "connection": "keep-alive",
+    "content-length": "47",
+    "content-type": "application/json; charset=UTF-8",
+    "host": "br-ccapi.hyundai.com.br",
+    "offset": "-3",
+    "user-agent": "BR_BlueLink/1.0.14 (com.hyundai.bluelink.br; build:10132; iOS 18.4.0) Alamofire/5.9.1"
+   },
+   "method": "POST",
+   "path": "/api/v1/spa/vehicles/CAR/tripinfo",
+   "query": {}
+  }
+ ],
+ "flash": [
+  {
+   "body": "",
+   "headers": {
+    "accept": "application/json, text/plain, */*",
+    "accept-encoding": "br;q=1.0, gzip;q=0.9, deflate;q=0.8",
+    "accept-language": "pt-BR;q=1.0, en-US;q=0.9",
+    "authorization": "Bearer CONTROL",
+    "ccsp-application-id": "513a491a-0d7c-4d6a-ac03-a2df127d73b0",
+    "ccsp-device-id": "DEVICE",
+    "ccuccs2protocolsupport": "0",
+    "connection": "keep-alive",
+    "content-length": "0",
+    "content-type": "application/json; charset=UTF-8",
+    "host": "br-ccapi.hyundai.com.br",
+    "offset": "-3",
+    "user-agent": "BR_BlueLink/1.0.14 (com.hyundai.bluelink.br; build:10132; iOS 18.4.0) Alamofire/5.9.1"
+   },
+   "method": "POST",
+   "path": "/api/v2/spa/vehicles/CAR/control/light",
+   "query": {}
+  }
+ ],
+ "fresh": [
+  {
+   "body": "",
+   "headers": {
+    "accept": "application/json, text/plain, */*",
+    "accept-encoding": "br;q=1.0, gzip;q=0.9, deflate;q=0.8",
+    "accept-language": "pt-BR;q=1.0, en-US;q=0.9",
+    "authorization": "Bearer ACCESS",
+    "ccsp-application-id": "513a491a-0d7c-4d6a-ac03-a2df127d73b0",
+    "ccsp-device-id": "DEVICE",
+    "ccuccs2protocolsupport": "0",
+    "connection": "keep-alive",
+    "content-type": "application/json; charset=UTF-8",
+    "host": "br-ccapi.hyundai.com.br",
+    "offset": "-3",
+    "user-agent": "BR_BlueLink/1.0.14 (com.hyundai.bluelink.br; build:10132; iOS 18.4.0) Alamofire/5.9.1"
+   },
+   "method": "GET",
+   "path": "/api/v1/spa/vehicles/CAR/ccs2/carstatus/latest",
+   "query": {}
+  },
+  {
+   "body": "",
+   "headers": {
+    "accept": "application/json, text/plain, */*",
+    "accept-encoding": "br;q=1.0, gzip;q=0.9, deflate;q=0.8",
+    "accept-language": "pt-BR;q=1.0, en-US;q=0.9",
+    "authorization": "Bearer ACCESS",
+    "ccsp-application-id": "513a491a-0d7c-4d6a-ac03-a2df127d73b0",
+    "ccsp-device-id": "DEVICE",
+    "ccuccs2protocolsupport": "0",
+    "connection": "keep-alive",
+    "content-type": "application/json; charset=UTF-8",
+    "host": "br-ccapi.hyundai.com.br",
+    "offset": "-3",
+    "user-agent": "BR_BlueLink/1.0.14 (com.hyundai.bluelink.br; build:10132; iOS 18.4.0) Alamofire/5.9.1"
+   },
+   "method": "GET",
+   "path": "/api/v1/spa/vehicles/CAR/ccs2/carstatus",
+   "query": {}
+  },
+  {
+   "body": "",
+   "headers": {
+    "accept": "application/json, text/plain, */*",
+    "accept-encoding": "br;q=1.0, gzip;q=0.9, deflate;q=0.8",
+    "accept-language": "pt-BR;q=1.0, en-US;q=0.9",
+    "authorization": "Bearer ACCESS",
+    "ccsp-application-id": "513a491a-0d7c-4d6a-ac03-a2df127d73b0",
+    "ccsp-device-id": "DEVICE",
+    "ccuccs2protocolsupport": "0",
+    "connection": "keep-alive",
+    "content-type": "application/json; charset=UTF-8",
+    "host": "br-ccapi.hyundai.com.br",
+    "offset": "-3",
+    "user-agent": "BR_BlueLink/1.0.14 (com.hyundai.bluelink.br; build:10132; iOS 18.4.0) Alamofire/5.9.1"
+   },
+   "method": "GET",
+   "path": "/api/v1/spa/vehicles/CAR/ccs2/carstatus/latest",
+   "query": {}
+  }
+ ],
+ "lock": [
+  {
+   "body": "{\"pin\": \"1234\", \"deviceId\": \"DEVICE\"}",
+   "headers": {
+    "accept": "application/json, text/plain, */*",
+    "accept-encoding": "br;q=1.0, gzip;q=0.9, deflate;q=0.8",
+    "accept-language": "pt-BR;q=1.0, en-US;q=0.9",
+    "authorization": "Bearer ACCESS",
+    "ccsp-application-id": "513a491a-0d7c-4d6a-ac03-a2df127d73b0",
+    "ccsp-device-id": "DEVICE",
+    "ccuccs2protocolsupport": "0",
+    "connection": "keep-alive",
+    "content-length": "37",
+    "content-type": "application/json; charset=UTF-8",
+    "host": "br-ccapi.hyundai.com.br",
+    "offset": "-3",
+    "user-agent": "BR_BlueLink/1.0.14 (com.hyundai.bluelink.br; build:10132; iOS 18.4.0) Alamofire/5.9.1"
+   },
+   "method": "PUT",
+   "path": "/api/v1/user/pin",
+   "query": {}
+  },
+  {
+   "body": "{\"deviceId\": \"DEVICE\", \"action\": \"close\"}",
+   "headers": {
+    "accept": "application/json, text/plain, */*",
+    "accept-encoding": "br;q=1.0, gzip;q=0.9, deflate;q=0.8",
+    "accept-language": "pt-BR;q=1.0, en-US;q=0.9",
+    "authorization": "Bearer CONTROL",
+    "ccsp-application-id": "513a491a-0d7c-4d6a-ac03-a2df127d73b0",
+    "ccsp-device-id": "DEVICE",
+    "ccuccs2protocolsupport": "0",
+    "connection": "keep-alive",
+    "content-length": "41",
+    "content-type": "application/json; charset=UTF-8",
+    "host": "br-ccapi.hyundai.com.br",
+    "offset": "-3",
+    "user-agent": "BR_BlueLink/1.0.14 (com.hyundai.bluelink.br; build:10132; iOS 18.4.0) Alamofire/5.9.1"
+   },
+   "method": "POST",
+   "path": "/api/v2/spa/vehicles/CAR/control/door",
+   "query": {}
+  }
+ ],
+ "login": [
+  {
+   "body": "",
+   "headers": {
+    "accept": "*/*",
+    "accept-encoding": "gzip, deflate",
+    "connection": "keep-alive",
+    "host": "127.0.0.1:36963",
+    "user-agent": "python-requests/2.34.2"
+   },
+   "method": "GET",
+   "path": "/api/v1/user/oauth2/authorize",
+   "query": {
+    "client_id": "03f7df9b-7626-4853-b7bd-ad1e8d722bd5",
+    "redirect_uri": "BASE/api/v1/user/oauth2/redirect",
+    "response_type": "code"
+   }
+  },
+  {
+   "body": "{\"email\": \"a@b.c\", \"password\": \"s3nh@\"}",
+   "headers": {
+    "accept": "*/*",
+    "accept-encoding": "gzip, deflate, br",
+    "accept-language": "pt-BR,en-US;q=0.9,en;q=0.8",
+    "connection": "keep-alive",
+    "content-length": "39",
+    "content-type": "text/plain;charset=UTF-8",
+    "cookie": "account=abc",
+    "host": "br-ccapi.hyundai.com.br",
+    "origin": "https://br-ccapi.hyundai.com.br",
+    "referer": "https://br-ccapi.hyundai.com.br/web/v1/user/signin",
+    "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148_CCS_APP_iOS"
+   },
+   "method": "POST",
+   "path": "/api/v1/user/signin",
+   "query": {}
+  },
+  {
+   "body": "client_id=03f7df9b-7626-4853-b7bd-ad1e8d722bd5&grant_type=authorization_code&code=CODE&redirect_uri=BASEENC%2Fapi%2Fv1%2Fuser%2Foauth2%2Fredirect",
+   "headers": {
+    "accept": "*/*",
+    "accept-encoding": "gzip, deflate",
+    "authorization": "Basic MDNmN2RmOWItNzYyNi00ODUzLWI3YmQtYWQxZThkNzIyYmQ1OnlRejJiYzZDbjhPb3ZWT1I3UkRXd3hUcVZ3V0czeUtCWUZEZzBIc09Yc3l4eVBsSA==",
+    "connection": "keep-alive",
+    "content-length": "168",
+    "content-type": "application/x-www-form-urlencoded; charset=utf-8",
+    "cookie": "account=abc",
+    "host": "127.0.0.1:36963",
+    "user-agent": "BR_BlueLink/1.0.14 (com.hyundai.bluelink.br; build:10132; iOS 18.4.0) Alamofire/5.9.1"
+   },
+   "method": "POST",
+   "path": "/api/v1/user/oauth2/token",
+   "query": {}
+  },
+  {
+   "body": "{\"pushRegId\": \"63f34ac0a0c69ae74593b23a74216ce44d5dba2de1392338b1a92a12ecbef7f0\", \"pushType\": \"APNS\", \"uuid\": \"b6fb25d7-5aa0-4a91-848c-2222d98935b2\"}",
+   "headers": {
+    "accept": "application/json, text/plain, */*",
+    "accept-encoding": "br;q=1.0, gzip;q=0.9, deflate;q=0.8",
+    "accept-language": "pt-BR;q=1.0, en-US;q=0.9",
+    "ccsp-application-id": "513a491a-0d7c-4d6a-ac03-a2df127d73b0",
+    "ccsp-service-id": "03f7df9b-7626-4853-b7bd-ad1e8d722bd5",
+    "ccuccs2protocolsupport": "0",
+    "connection": "keep-alive",
+    "content-length": "149",
+    "content-type": "application/json; charset=UTF-8",
+    "host": "br-ccapi.hyundai.com.br",
+    "offset": "-3",
+    "user-agent": "BR_BlueLink/1.0.14 (com.hyundai.bluelink.br; build:10132; iOS 18.4.0) Alamofire/5.9.1"
+   },
+   "method": "POST",
+   "path": "/api/v1/spa/notifications/register",
+   "query": {}
+  }
+ ],
+ "month": [
+  {
+   "body": "{\"tripPeriodType\": 0, \"setTripMonth\": \"202612\"}",
+   "headers": {
+    "accept": "application/json, text/plain, */*",
+    "accept-encoding": "br;q=1.0, gzip;q=0.9, deflate;q=0.8",
+    "accept-language": "pt-BR;q=1.0, en-US;q=0.9",
+    "authorization": "Bearer ACCESS",
+    "ccsp-application-id": "513a491a-0d7c-4d6a-ac03-a2df127d73b0",
+    "ccsp-device-id": "DEVICE",
+    "ccuccs2protocolsupport": "0",
+    "connection": "keep-alive",
+    "content-length": "47",
+    "content-type": "application/json; charset=UTF-8",
+    "host": "br-ccapi.hyundai.com.br",
+    "offset": "-3",
+    "user-agent": "BR_BlueLink/1.0.14 (com.hyundai.bluelink.br; build:10132; iOS 18.4.0) Alamofire/5.9.1"
+   },
+   "method": "POST",
+   "path": "/api/v1/spa/vehicles/CAR/tripinfo",
+   "query": {}
+  }
+ ],
+ "refresh": [
+  {
+   "body": "client_id=03f7df9b-7626-4853-b7bd-ad1e8d722bd5&grant_type=refresh_token&refresh_token=REFRESH",
+   "headers": {
+    "accept": "*/*",
+    "accept-encoding": "gzip, deflate",
+    "authorization": "Basic MDNmN2RmOWItNzYyNi00ODUzLWI3YmQtYWQxZThkNzIyYmQ1OnlRejJiYzZDbjhPb3ZWT1I3UkRXd3hUcVZ3V0czeUtCWUZEZzBIc09Yc3l4eVBsSA==",
+    "connection": "keep-alive",
+    "content-length": "93",
+    "content-type": "application/x-www-form-urlencoded; charset=utf-8",
+    "cookie": "account=abc",
+    "host": "127.0.0.1:36963",
+    "user-agent": "BR_BlueLink/1.0.14 (com.hyundai.bluelink.br; build:10132; iOS 18.4.0) Alamofire/5.9.1"
+   },
+   "method": "POST",
+   "path": "/api/v1/user/oauth2/token",
+   "query": {}
+  }
+ ],
+ "startClimate": [
+  {
+   "body": "{\"action\": \"start\", \"options\": {\"airCtrl\": 1, \"heating1\": 0, \"seatHeaterVentCMD\": {\"drvSeatOptCmd\": 0}, \"defrost\": true, \"igniOnDuration\": 10}, \"hvacType\": 1, \"deviceId\": \"DEVICE\", \"tempCode\": \"16H\", \"unit\": \"C\"}",
+   "headers": {
+    "accept": "application/json, text/plain, */*",
+    "accept-encoding": "br;q=1.0, gzip;q=0.9, deflate;q=0.8",
+    "accept-language": "pt-BR;q=1.0, en-US;q=0.9",
+    "authorization": "Bearer CONTROL",
+    "ccsp-application-id": "513a491a-0d7c-4d6a-ac03-a2df127d73b0",
+    "ccsp-device-id": "DEVICE",
+    "ccuccs2protocolsupport": "0",
+    "connection": "keep-alive",
+    "content-length": "212",
+    "content-type": "application/json; charset=UTF-8",
+    "host": "br-ccapi.hyundai.com.br",
+    "offset": "-3",
+    "user-agent": "BR_BlueLink/1.0.14 (com.hyundai.bluelink.br; build:10132; iOS 18.4.0) Alamofire/5.9.1"
+   },
+   "method": "POST",
+   "path": "/api/v2/spa/vehicles/CAR/control/engine",
+   "query": {}
+  }
+ ],
+ "stopClimate": [
+  {
+   "body": "{\"action\": \"stop\", \"deviceId\": \"DEVICE\"}",
+   "headers": {
+    "accept": "application/json, text/plain, */*",
+    "accept-encoding": "br;q=1.0, gzip;q=0.9, deflate;q=0.8",
+    "accept-language": "pt-BR;q=1.0, en-US;q=0.9",
+    "authorization": "Bearer CONTROL",
+    "ccsp-application-id": "513a491a-0d7c-4d6a-ac03-a2df127d73b0",
+    "ccsp-device-id": "DEVICE",
+    "ccuccs2protocolsupport": "0",
+    "connection": "keep-alive",
+    "content-length": "40",
+    "content-type": "application/json; charset=UTF-8",
+    "host": "br-ccapi.hyundai.com.br",
+    "offset": "-3",
+    "user-agent": "BR_BlueLink/1.0.14 (com.hyundai.bluelink.br; build:10132; iOS 18.4.0) Alamofire/5.9.1"
+   },
+   "method": "POST",
+   "path": "/api/v2/spa/vehicles/CAR/control/engine",
+   "query": {}
+  }
+ ],
+ "unlock": [
+  {
+   "body": "{\"deviceId\": \"DEVICE\", \"action\": \"open\"}",
+   "headers": {
+    "accept": "application/json, text/plain, */*",
+    "accept-encoding": "br;q=1.0, gzip;q=0.9, deflate;q=0.8",
+    "accept-language": "pt-BR;q=1.0, en-US;q=0.9",
+    "authorization": "Bearer CONTROL",
+    "ccsp-application-id": "513a491a-0d7c-4d6a-ac03-a2df127d73b0",
+    "ccsp-device-id": "DEVICE",
+    "ccuccs2protocolsupport": "0",
+    "connection": "keep-alive",
+    "content-length": "40",
+    "content-type": "application/json; charset=UTF-8",
+    "host": "br-ccapi.hyundai.com.br",
+    "offset": "-3",
+    "user-agent": "BR_BlueLink/1.0.14 (com.hyundai.bluelink.br; build:10132; iOS 18.4.0) Alamofire/5.9.1"
+   },
+   "method": "POST",
+   "path": "/api/v2/spa/vehicles/CAR/control/door",
+   "query": {}
+  }
+ ],
+ "windowsClose": [
+  {
+   "body": "{\"action\": \"close\", \"deviceId\": \"DEVICE\"}",
+   "headers": {
+    "accept": "application/json, text/plain, */*",
+    "accept-encoding": "br;q=1.0, gzip;q=0.9, deflate;q=0.8",
+    "accept-language": "pt-BR;q=1.0, en-US;q=0.9",
+    "authorization": "Bearer CONTROL",
+    "ccsp-application-id": "513a491a-0d7c-4d6a-ac03-a2df127d73b0",
+    "ccsp-device-id": "DEVICE",
+    "ccuccs2protocolsupport": "0",
+    "connection": "keep-alive",
+    "content-length": "41",
+    "content-type": "application/json; charset=UTF-8",
+    "host": "br-ccapi.hyundai.com.br",
+    "offset": "-3",
+    "user-agent": "BR_BlueLink/1.0.14 (com.hyundai.bluelink.br; build:10132; iOS 18.4.0) Alamofire/5.9.1"
+   },
+   "method": "POST",
+   "path": "/api/v2/spa/vehicles/CAR/control/window",
+   "query": {}
+  }
+ ],
+ "windowsOpen": [
+  {
+   "body": "{\"action\": \"open\", \"deviceId\": \"DEVICE\"}",
+   "headers": {
+    "accept": "application/json, text/plain, */*",
+    "accept-encoding": "br;q=1.0, gzip;q=0.9, deflate;q=0.8",
+    "accept-language": "pt-BR;q=1.0, en-US;q=0.9",
+    "authorization": "Bearer CONTROL",
+    "ccsp-application-id": "513a491a-0d7c-4d6a-ac03-a2df127d73b0",
+    "ccsp-device-id": "DEVICE",
+    "ccuccs2protocolsupport": "0",
+    "connection": "keep-alive",
+    "content-length": "40",
+    "content-type": "application/json; charset=UTF-8",
+    "host": "br-ccapi.hyundai.com.br",
+    "offset": "-3",
+    "user-agent": "BR_BlueLink/1.0.14 (com.hyundai.bluelink.br; build:10132; iOS 18.4.0) Alamofire/5.9.1"
+   },
+   "method": "POST",
+   "path": "/api/v2/spa/vehicles/CAR/control/window",
+   "query": {}
+  }
+ ]
+}
