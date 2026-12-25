@@ -5,6 +5,7 @@ import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.graphics.Bitmap
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -104,6 +105,26 @@ class MonitorTest {
         assertEquals(CommandResult.NO_ANSWER, garage.execute(car, {}) { lock(it) })
     }
 
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun `recorta cada vista e sair apaga as fotos`() {
+        val saved = garage.db.add(car, DemoCar().photo(car))
+        val sizes = br.com.carrolivre.core.Photo.View.entries.map { v -> crop(garage.db.file(saved), saved.sizes, v)!!.let { it.width to it.height } }
+        assertEquals(List(4) { 480 to 360 } + (316 to 360), sizes)
+        // medidas que não batem com o arquivo: mostra tudo em vez de falhar
+        assertEquals(2236, crop(garage.db.file(saved), br.com.carrolivre.core.Photo.DEFAULT, br.com.carrolivre.core.Photo.View.TOP)!!.width)
+        garage.signOut(eraseHistory = true)
+        assertFalse(garage.db.file(saved).exists())
+    }
+
+    @Test fun `atualizar da versao 1 mantem o diario`() {
+        val path = app.getDatabasePath("carro.db")
+        garage.db.add(car, Refuel(0, LocalDate.now(), 100.0, 10.0, 60.0, true))
+        garage.db.writableDatabase.apply { execSQL("DROP TABLE photo"); version = 1 }
+        garage.db.close()
+        val updated = Database(app)
+        assertEquals(1, updated.refuels(car).size); assertTrue(updated.photos(car).isEmpty()); assertTrue(path.exists())
+        updated.close()
+    }
+
     @Test fun `PIN errado nao para a vigilancia`() {
         runCatching { garage.execute(car, {}) { throw PinDenied() } }
         assertFalse(garage.settings.blocked)
@@ -166,6 +187,14 @@ class ScreensTest {
         shot("1-entrar"); demo(); shot("2-carro")
         tap("Trancar"); waitFor("Trancado"); idle()
         tap("Ligar"); shot("3-clima", dialog = true); tap("Está ao ar livre, ligar", false); waitFor("Ligada na última leitura"); idle()
+        tap("Tirar foto agora"); tap("Tirar foto", false); waitFor("Compartilhar"); idle()
+        compose.waitUntil(10_000) { runCatching { compose.onNodeWithContentDescription("Câmera: Frente").assertExists() }.isSuccess }; shot("10-camera")
+        tap("De cima"); compose.waitUntil(10_000) { runCatching { compose.onNodeWithContentDescription("Câmera: De cima").assertExists() }.isSuccess }; shot("11-camera-cima")
+        tap("Compartilhar"); compose.waitUntil(10_000) { File(app.cacheDir, "shared").list().orEmpty().size == 1 }
+        val saved = app.garage.db.photos(app.garage.car!!).single()
+        tap("Voltar"); tap("Ver fotos (1)"); tap("Apagar")
+        compose.onNode(androidx.compose.ui.test.hasText("Apagar") and androidx.compose.ui.test.hasAnyAncestor(isDialog())).performClick(); compose.waitForIdle()
+        assertTrue(app.garage.db.photos(app.garage.car!!).isEmpty()); assertFalse(app.garage.db.file(saved).exists())
         tap("Viagens", false); compose.waitUntil(10_000) { runCatching { compose.onNodeWithText("Tempo dirigindo").assertExists() }.isSuccess }
         shot("4-viagens")
         tap("Diário", false)

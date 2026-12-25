@@ -47,6 +47,8 @@ class CarModel(app: Application) : AndroidViewModel(app) {
     var tab by mutableStateOf(Tab.CAR)
     var climateOpen by mutableStateOf(false)
     var refuelOpen by mutableStateOf(false)
+    /** Foto aberta na tela das câmeras. */
+    var photo by mutableStateOf<SavedPhoto?>(null)
     /** Muda quando dados locais mudam, para as telas relerem. */
     var version by mutableIntStateOf(0); private set
 
@@ -82,11 +84,11 @@ class CarModel(app: Application) : AndroidViewModel(app) {
 
     fun signOut(erase: Boolean) {
         garage.signOut(erase)
-        signedIn = false; car = null; snapshot = null
+        signedIn = false; car = null; snapshot = null; photo = null
         reschedule()
     }
 
-    fun select(c: Car) { settings.selected = c.id; car = c; snapshot = garage.db.last(c); changed(); refresh(false) }
+    fun select(c: Car) { settings.selected = c.id; car = c; photo = null; snapshot = garage.db.last(c); changed(); refresh(false) }
 
     /** Ao abrir o app. Com login recusado não insiste, para não bloquear a conta. */
     fun autoRefresh() { if (signedIn && !settings.blocked) refresh(false) }
@@ -112,6 +114,15 @@ class CarModel(app: Application) : AndroidViewModel(app) {
         try { load(wake = false) } catch (_: IOException) {}
     }
 
+    fun takePhoto() = task("Pedindo a foto ao carro (até 2 min)…") {
+        val c = car ?: return@task
+        val taken = withContext(Dispatchers.IO) { garage.photo(c) }
+        changed()
+        if (car == c && tab == Tab.CAR) photo = taken else message = "A foto das câmeras chegou."
+    }
+
+    fun delete(p: SavedPhoto) { garage.db.remove(p); photo = null; changed() }
+
     fun startClimate(c: Climate) = command("Ligando a climatização…", "Climatização ligada por até ${c.minutes} min.") { startClimate(it, c) }
 
     fun guard(on: Boolean) {
@@ -130,6 +141,7 @@ class CarModel(app: Application) : AndroidViewModel(app) {
         if (!signedIn) return
         intent.getStringExtra("car")?.let { id -> settings.cars.firstOrNull { it.id == id }?.takeIf { it != car }?.let(::select) }
         tab = if (screen == "refuel" || screen == "log") Tab.LOG else Tab.CAR
+        photo = null
         climateOpen = screen == "climate"
         refuelOpen = screen == "refuel"
     }

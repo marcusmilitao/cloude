@@ -170,6 +170,40 @@ class BluelinkBrazilTest {
         assertEquals(listOf("pin"), paths())
     }
 
+    private fun photo() = ok("""{"retCode":"S","resCode":"0000","msgId":"MSG","resMsg":{"scsDetail":
+        {"svmImage":"/9j/\r\n4A==","imageSize":[2300,360,500,360,300,350]}}}""")
+    private val waiting = """{"retCode":"F","resCode":"5911","resMsg":"No Data Found"}"""
+
+    @Test fun `foto pede uma vez e consulta ate chegar`() {
+        overrides["/svm/async"] = ArrayDeque(listOf(ok("""{"retCode":"S","resCode":"0000","msgId":"A+B"}"""), ok(waiting), ok(waiting).setResponseCode(404),
+            MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST), photo()))
+        val photo = client(valid()).photo(car.copy(ccs2 = 1))
+        assertEquals(listOf(0xff, 0xd8, 0xff, 0xe0), photo.jpeg.map { it.toInt() and 0xff })
+        assertEquals(PhotoView(Photo.View.LEFT, 1000, 500, 360), photo.views[2]); assertEquals(PhotoView(Photo.View.TOP, 2000, 300, 350), photo.views[4])
+        val sent = taken()
+        assertEquals(listOf("PUT", "POST", "GET", "GET", "GET", "GET"), sent.map { it.method })
+        assertEquals("/api/v1/spa/vehicles/CAR/svm/async", sent[1].path); assertEquals(0, sent[1].bodySize)
+        assertTrue(sent.drop(1).all { it.getHeader("Authorization") == "Bearer ACCESS" && it.getHeader("ccuCCS2ProtocolSupport") == "1" })
+        assertTrue(sent.drop(2).all { it.requestUrl!!.queryParameter("msgId") == "A+B" })
+    }
+
+    @Test fun `erros da foto param na hora e pedido perdido nao se repete`() {
+        overrides["/svm/async"] = ArrayDeque(listOf(ok("""{"retCode":"S","msgId":"M"}"""), ok("""{"retCode":"F","resCode":"7782"}""")))
+        assertTrue(assertThrows(CarException::class.java) { client(valid()).photo(car) }.message!!.contains("Bateria"))
+        assertEquals(listOf("pin", "async", "async"), paths())
+        overrides["/svm/async"] = ArrayDeque(listOf(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)))
+        assertThrows(OutcomeUnknown::class.java) { client(valid()).photo(car) }
+        assertEquals(listOf("pin", "async"), paths())
+        overrides["/svm/async"] = ArrayDeque(listOf(ok("""{"retCode":"S","msgId":"M"}""")) + List(40) { ok(waiting) })
+        assertTrue(assertThrows(CarException::class.java) { client(valid()).photo(car) }.message!!.contains("não chegou"))
+        assertEquals(31, paths().size)
+    }
+
+    @Test fun `tamanho de imagem ausente usa o padrao`() {
+        assertEquals(Photo.DEFAULT, Photo(ByteArray(0), emptyList()).sizes)
+        assertEquals(Photo.DEFAULT, Photo(ByteArray(0), listOf(1, 2, 0, 0, 0, 0)).sizes)
+    }
+
     @Test fun `leitura velha nao se passa por nova`() {
         frozen = true
         assertThrows(CarException::class.java) { client(valid()).fresh(car) }

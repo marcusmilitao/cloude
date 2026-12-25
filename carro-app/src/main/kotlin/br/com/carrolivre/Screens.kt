@@ -100,7 +100,7 @@ fun Screens(model: CarModel, auth: Auth, askNotifications: () -> Unit) {
                 TextButton({ model.signOut(true) }) { Text("Entrar com minha conta") }
             }
             when (model.tab) {
-                Tab.CAR -> CarTab(model, auth)
+                Tab.CAR -> model.photo?.let { PhotoPage(model, it) } ?: CarTab(model, auth)
                 Tab.TRIPS -> TripsTab(model)
                 Tab.LOG -> LogTab(model)
                 Tab.SETTINGS -> SettingsTab(model, askNotifications)
@@ -132,7 +132,7 @@ private fun SignIn(model: CarModel) {
     Note("Senha e PIN ficam cifrados neste celular e só são enviados à Hyundai.")
 }
 
-private enum class Confirm { UNLOCK, OPEN_WINDOWS, CLOSE_WINDOWS, WAKE }
+private enum class Confirm { UNLOCK, OPEN_WINDOWS, CLOSE_WINDOWS, WAKE, PHOTO }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -165,6 +165,12 @@ private fun CarTab(model: CarModel, auth: Auth) {
             FilledTonalButton({ model.climateOpen = true }, Modifier.weight(1f), enabled = free) { Text("Ligar") }
             OutlinedButton({ model.command("Desligando…", "Climatização desligada.") { stopClimate(it) } }, Modifier.weight(1f), enabled = free) { Text("Desligar") }
         }
+    }
+    Block("Câmeras 360°") {
+        val photos = remember(model.version, car) { model.garage.db.photos(car) }
+        FilledTonalButton({ confirm = Confirm.PHOTO }, Modifier.fillMaxWidth(), enabled = free) { Text("Tirar foto agora") }
+        photos.firstOrNull()?.let { last -> TextButton({ model.photo = last }) { Text("Ver fotos (${photos.size})") } }
+            ?: Note("Frente, traseira, laterais e vista de cima. As fotos ficam só neste celular.")
     }
     Block("Mais comandos") {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -201,6 +207,17 @@ private fun CarTab(model: CarModel, auth: Auth) {
             model.command("Fechando vidros…", "Vidros fechados.") { windows(it, false) }
         }
         Confirm.WAKE -> Ask("Ler o carro agora?", "Acorda o carro para uma leitura nova. Muitas vezes por dia gasta a bateria 12 V.", "Ler agora", { confirm = null }) { model.refresh(true) }
+        Confirm.PHOTO -> {
+            // Os mesmos limites do app oficial para a bateria 12 V.
+            val battery = s?.battery12v
+            if (battery != null && battery < 40) AlertDialog({ confirm = null }, title = { Text("Bateria 12 V fraca") },
+                text = { Text("Está em $battery% na última leitura. A foto pode deixar o carro sem partida.") },
+                confirmButton = { TextButton({ confirm = null }) { Text("Entendi") } })
+            else Ask("Tirar foto agora?", "Os retrovisores se abrem e o pisca-alerta acende. Confirme que nada encosta neles. O carro precisa estar desligado." +
+                if (battery != null && battery < 65) "\n\nA bateria 12 V está em $battery%, e a foto gasta um pouco dela." else "", "Tirar foto", { confirm = null }) {
+                auth("Foto das câmeras de ${car.name}") { model.takePhoto() }
+            }
+        }
         null -> Unit
     }
     if (model.climateOpen) ClimateDialog(model, car, auth)

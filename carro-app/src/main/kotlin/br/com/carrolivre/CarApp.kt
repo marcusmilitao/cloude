@@ -80,6 +80,9 @@ class Garage(context: Context) {
 
     fun read(car: Car, wake: Boolean): Snapshot = guarded { s -> (if (wake) s.fresh(car) else s.cached(car)).also { db.record(car, it) } }
 
+    /** Guarda a foto assim que chega, mesmo que a tela já tenha fechado. */
+    fun photo(car: Car): SavedPhoto = guarded { s -> db.add(car, s.photo(car)) }
+
     /** Envia o comando uma vez e acompanha a resposta do carro por até 90 s. */
     fun execute(car: Car, pause: (Long) -> Unit = Thread::sleep, command: CarService.(Car) -> String): CommandResult = guarded { s ->
         val id = s.command(car)

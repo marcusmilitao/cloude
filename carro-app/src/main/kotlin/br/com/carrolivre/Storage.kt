@@ -12,11 +12,13 @@ import br.com.carrolivre.core.Car
 import br.com.carrolivre.core.Credentials
 import br.com.carrolivre.core.Guard
 import br.com.carrolivre.core.Maintenance
+import br.com.carrolivre.core.Photo
 import br.com.carrolivre.core.Place
 import br.com.carrolivre.core.Refuel
 import br.com.carrolivre.core.Session
 import br.com.carrolivre.core.Snapshot
 import br.com.carrolivre.core.distance
+import java.io.File
 import java.security.KeyStore
 import java.time.Instant
 import java.time.LocalDate
@@ -113,13 +115,40 @@ class Settings(context: Context) {
     private inline fun <reified T> write(key: String, value: T) = prefs.edit().putString(key, Json.encodeToString(value)).apply()
 }
 
-class Database(context: Context) : SQLiteOpenHelper(context, "carro.db", null, 1) {
+/** Foto 360° guardada; [at] também dá nome ao arquivo. */
+data class SavedPhoto(val at: Instant, val sizes: List<Int>)
+
+class Database(context: Context) : SQLiteOpenHelper(context, "carro.db", null, 2) {
+    private val photoDir = File(context.filesDir, "photos")
+
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE snapshot(car TEXT, at INTEGER, battery INTEGER, lat REAL, lon REAL, raw TEXT, PRIMARY KEY(car, at))")
         db.execSQL("CREATE TABLE refuel(id INTEGER PRIMARY KEY, car TEXT, day TEXT, odometer REAL, liters REAL, cost REAL, full INTEGER)")
         db.execSQL("CREATE TABLE maintenance(id INTEGER PRIMARY KEY, car TEXT, name TEXT, km INTEGER, months INTEGER, last_km REAL, last_day TEXT)")
+        createPhotos(db)
     }
-    override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, old: Int, new: Int) { if (old < 2) createPhotos(db) }
+    private fun createPhotos(db: SQLiteDatabase) = db.execSQL("CREATE TABLE photo(at INTEGER PRIMARY KEY, car TEXT, sizes TEXT)")
+
+    /** As fotos ficam na área privada do app; ninguém mais lê sem você compartilhar. */
+    fun file(p: SavedPhoto) = File(photoDir, "${p.at.toEpochMilli()}.jpg")
+    fun add(car: Car, photo: Photo, at: Instant = Instant.now()): SavedPhoto {
+        val saved = SavedPhoto(Instant.ofEpochMilli(at.toEpochMilli()), photo.sizes)
+        photoDir.mkdirs()
+        file(saved).writeBytes(photo.jpeg)
+        writableDatabase.insertOrThrow("photo", null, ContentValues().apply {
+            put("at", saved.at.toEpochMilli()); put("car", car.id); put("sizes", saved.sizes.joinToString(","))
+        })
+        return saved
+    }
+    fun photos(car: Car) = photos(car.id)
+    private fun photos(carId: String): List<SavedPhoto> = readableDatabase
+        .rawQuery("SELECT at, sizes FROM photo WHERE car = ? ORDER BY at DESC", arrayOf(carId))
+        .rows { SavedPhoto(Instant.ofEpochMilli(getLong(0)), getString(1).split(',').map(String::toInt)) }
+    fun remove(p: SavedPhoto) {
+        file(p).delete()
+        writableDatabase.delete("photo", "at = ?", arrayOf(p.at.toEpochMilli().toString()))
+    }
 
     fun record(car: Car, s: Snapshot) {
         val at = s.at?.epochSecond ?: return
@@ -171,7 +200,10 @@ class Database(context: Context) : SQLiteOpenHelper(context, "carro.db", null, 1
     }
     fun remove(m: Maintenance) = writableDatabase.delete("maintenance", "id = ?", arrayOf(m.id.toString()))
 
-    fun forget(carId: String) = listOf("snapshot", "refuel", "maintenance").forEach { writableDatabase.delete(it, "car = ?", arrayOf(carId)) }
+    fun forget(carId: String) {
+        photos(carId).forEach(::remove)
+        listOf("snapshot", "refuel", "maintenance").forEach { writableDatabase.delete(it, "car = ?", arrayOf(carId)) }
+    }
 
     private fun <T> Cursor.rows(map: Cursor.() -> T): List<T> = use { buildList { while (moveToNext()) add(map()) } }
 }

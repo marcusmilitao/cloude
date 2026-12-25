@@ -1,6 +1,7 @@
 package br.com.carrolivre.core
 
 import java.io.IOException
+import java.net.URLEncoder
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -14,7 +15,9 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.Cookie
@@ -28,6 +31,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okio.Buffer
+import okio.ByteString.Companion.decodeBase64
 
 open class CarException(message: String) : IOException(message)
 /** Login recusado. Não insista sozinho: tentativas repetidas podem bloquear a conta. */
@@ -36,6 +40,8 @@ class AccessDenied(message: String) : CarException(message)
 class PinDenied : CarException("PIN recusado pela Hyundai. Saia e entre de novo com o PIN certo; várias tentativas erradas podem bloqueá-lo.")
 /** O comando pode ou não ter chegado ao carro. */
 class OutcomeUnknown : CarException("Sem resposta da Hyundai. O comando pode ter sido enviado: confira o carro antes de repetir.")
+/** A Hyundai ainda não tem o dado pedido. */
+private class NotReady : CarException("A Hyundai ainda não tem esses dados.")
 private class SessionExpired : CarException("Sessão expirada. Entre de novo.")
 private class DeviceRejected : CarException("A Hyundai recusou o registro deste aparelho. Tente de novo.")
 
@@ -47,7 +53,7 @@ data class Session(val access: String, val refresh: String?, val expiresAt: Long
 
 /**
  * Cliente não oficial do Bluelink Brasil. Rotas e cabeçalhos seguem HyundaiBlueLinkApiBR, do projeto
- * hyundai_kia_connect_api (licença MIT, ver carro-core/NOTICE).
+ * hyundai_kia_connect_api (licença MIT, ver carro-core/NOTICE). A foto 360° segue o app oficial 1.0.22.
  */
 class BluelinkBrazil(
     private val credentials: Credentials,
@@ -159,10 +165,10 @@ class BluelinkBrazil(
     // --- Leituras ---
 
     /** Só leituras passam por aqui; por isso podem ser repetidas. */
-    private fun read(path: String, body: JsonObject? = null): JsonElement? {
+    private fun read(path: String, body: JsonObject? = null, ccs2: Int = 0): JsonElement? {
         repeat(2) { attempt ->
             val s = session()
-            val request = authorized(url(path), s, "Bearer ${s.access}").apply { body?.let { post(json(it)) } }.build()
+            val request = authorized(url(path), s, "Bearer ${s.access}").header("ccuCCS2ProtocolSupport", ccs2.toString()).apply { body?.let { post(json(it)) } }.build()
             try {
                 http.newCall(request).execute().use { r -> return parse(r.body?.string()).also { check(r.code, it) } }
             } catch (e: DeviceRejected) {
@@ -266,13 +272,33 @@ class BluelinkBrazil(
         put("unit", "C")
     }
 
-    private fun command(car: Car, kind: String, body: (JsonObjectBuilder.() -> Unit)?): String {
+    override fun photo(car: Car): Photo {
+        val path = "api/v1/spa/vehicles/${car.id}/svm/async"
+        // Como no app oficial: o PIN é conferido antes, mas o pedido leva o token da conta.
+        val id = send(car, path, null) { s -> control(s); "Bearer ${s.access}" }
+        repeat(29) { // 145 s, o mesmo limite do app oficial
+            pause(5_000)
+            val detail = try { read("$path?msgId=${URLEncoder.encode(id, "UTF-8")}", ccs2 = car.ccs2).at("resMsg.scsDetail") }
+                catch (_: NotReady) { return@repeat }
+                catch (e: CarException) { throw e }
+                catch (_: IOException) { return@repeat } // a foto já foi pedida; só a consulta falhou
+            val jpeg = detail.str("svmImage")?.filterNot(Char::isWhitespace)?.decodeBase64()?.toByteArray()
+                ?: throw CarException("A Hyundai respondeu sem a foto.")
+            return Photo(jpeg, (detail.at("imageSize") as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()?.toInt() })
+        }
+        throw CarException("A foto não chegou. O carro pode estar sem sinal.")
+    }
+
+    private fun command(car: Car, kind: String, body: (JsonObjectBuilder.() -> Unit)?) =
+        send(car, "api/v2/spa/vehicles/${car.id}/control/$kind", body, ::control)
+
+    private fun send(car: Car, path: String, body: (JsonObjectBuilder.() -> Unit)?, authorize: (Session) -> String): String {
         repeat(2) { attempt ->
             val s = session()
             try {
-                val permission = control(s)
+                val permission = authorize(s)
                 val payload = body?.let { json(buildJsonObject { it(); put("deviceId", s.device) }) } ?: ByteArray(0).toRequestBody()
-                val request = authorized(url("api/v2/spa/vehicles/${car.id}/control/$kind"), s, permission)
+                val request = authorized(url(path), s, permission)
                     .header("ccuCCS2ProtocolSupport", car.ccs2.toString()).post(payload).build()
                 val (code, answer) = try {
                     http.newCall(request).execute().use { it.code to parse(it.body?.string()) }
@@ -316,6 +342,7 @@ class BluelinkBrazil(
         val failed = answer.str("retCode") == "F" || answer.at("error") != null
         val message = answer.str("resMsg") ?: answer.str("error") ?: answer.str("errMsg")
         when {
+            answer.str("resCode") == "5911" -> throw NotReady()
             answer.str("resCode") == "4002" && (failed || code >= 400) -> throw DeviceRejected()
             code == 401 || answer.str("resCode") == "7501" -> throw SessionExpired()
             message?.contains("token", true) == true && message.contains("expired", true) -> throw SessionExpired()
@@ -325,6 +352,11 @@ class BluelinkBrazil(
                 "4004" -> "Já existe um comando em andamento. Aguarde um minuto."
                 "4005" -> "Seu carro não aceita este comando."
                 "4081", "9999" -> "O carro demorou a responder."
+                "4292" -> "Limite de fotos da Hyundai atingido. Tente mais tarde."
+                "7779" -> "Câmeras indisponíveis. O carro precisa estar desligado, com sinal e com o pisca-alerta funcionando."
+                "7780" -> "A câmera do carro não respondeu."
+                "7781" -> "O carro não tirou a foto porque o pisca-alerta não funcionou."
+                "7782" -> "Bateria 12 V fraca demais para a foto."
                 "5031" -> "Controle remoto indisponível agora."
                 "5091" -> "Limite diário de chamadas da Hyundai atingido. Tente mais tarde."
                 "5921" -> "A Hyundai não tem esses dados."

@@ -30,6 +30,22 @@ data class Trip(val time: String?, val km: Double, val minutes: Int, val average
 data class DayTrips(val date: LocalDate, val total: Trip, val trips: List<Trip>)
 data class MonthTrips(val month: YearMonth, val total: Trip, val tripsPerDay: Map<LocalDate, Int>)
 
+/**
+ * Foto das câmeras 360°: um JPEG só, com frente, traseira, esquerda, direita e vista de cima lado a lado.
+ * [sizes] é o `imageSize` da Hyundai: total, uma câmera e vista de cima, cada um com largura e altura.
+ */
+class Photo(val jpeg: ByteArray, sizes: List<Int>) {
+    val sizes = sizes.takeIf { it.size == 6 && it.drop(2).all { n -> n > 0 } } ?: DEFAULT
+    /** Vista, posição horizontal, largura e altura de cada recorte. */
+    val views: List<PhotoView> get() = View.entries.mapIndexed { i, v ->
+        val base = if (v == View.TOP) 4 else 2
+        PhotoView(v, i * sizes[2], sizes[base], sizes[base + 1])
+    }
+    enum class View(val label: String) { FRONT("Frente"), REAR("Traseira"), LEFT("Esquerda"), RIGHT("Direita"), TOP("De cima") }
+    companion object { val DEFAULT = listOf(4472, 720, 960, 720, 632, 720) }
+}
+data class PhotoView(val view: Photo.View, val x: Int, val width: Int, val height: Int)
+
 enum class CommandResult { PENDING, DONE, REFUSED, NO_ANSWER, UNKNOWN }
 
 /** Chamadas bloqueantes; use fora da thread principal. Comandos devolvem o id para [commandResult]. */
@@ -45,6 +61,8 @@ interface CarService {
     fun flash(car: Car): String
     fun startClimate(car: Car, climate: Climate): String
     fun stopClimate(car: Car): String
+    /** Tira uma foto agora e espera por ela (até uns 2 min). Desdobra os retrovisores e gasta bateria 12 V. */
+    fun photo(car: Car): Photo
     fun commandResult(car: Car, id: String): CommandResult
     fun month(car: Car, month: YearMonth): MonthTrips?
     fun day(car: Car, date: LocalDate): DayTrips?
