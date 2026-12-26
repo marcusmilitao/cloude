@@ -73,12 +73,12 @@ const EX=[
  er:['Usar muita carga. Este exercício é leve e controlado.','Deixar o cotovelo cair ou avançar.','Levantar o ombro em direção à orelha.'],
  obs:'“90 graus” foi entendido como o braço aberto na altura do ombro. Existe também a versão com o cotovelo colado no corpo. Confirme qual é a sua.',
  q:'rotação interna ombro 90 graus abdução polia'},
-{id:'c4',n:'Abdominal curto',f:'ABDO SUPERIOR N2 DIF2',rx:'3 x 30',reps:[30,30,30],tempo:225,eq:'Colchonete',
- mus:'Reto abdominal, principalmente a parte de cima da barriga.',
- a:'Costas no chão',b:'Só os ombros saem do chão',caps:['Suba os ombros, soltando o ar','Aperte a barriga','Desça devagar, puxando o ar','Lombar encostada no chão'],
- st:['Deite de costas, joelhos dobrados e pés apoiados no chão.','Encoste as mãos de leve ao lado da cabeça, com os cotovelos abertos.','Contraia a barriga e tire só a cabeça e os ombros do chão, como quem enrola o tronco.','Aperte por um instante no alto.','Desça devagar, sem largar o corpo. Repita 30 vezes.'],
- er:['Puxar a cabeça com as mãos. Olhe para o teto e deixe espaço entre o queixo e o peito.','Sentar por completo. O movimento é curto.','Tirar a lombar do chão.'],
- q:'abdominal supra solo execução correta'},
+{id:'c4',n:'Abdominal no bosu',f:'ABDO SUPERIOR N2 DIF2 · feito sobre o bosu',rx:'3 x 30',reps:[30,30,30],tempo:225,eq:'Bosu, com a parte redonda para cima',
+ mus:'Reto abdominal, principalmente a parte de cima da barriga. O abdômen também trabalha para manter o equilíbrio.',
+ a:'Costas apoiadas na curva do bosu',b:'Ombros sobem, lombar fica no bosu',caps:['Suba os ombros, soltando o ar','Aperte a barriga','Desça devagar, puxando o ar','Costas apoiadas na curva do bosu'],
+ st:['Ponha o bosu no chão com a parte redonda para cima e sente na frente dele.','Deite para trás até a curva da lombar e o meio das costas apoiarem na bola. Os pés ficam firmes no chão, na largura do quadril.','Encoste as mãos de leve ao lado da cabeça, com os cotovelos abertos.','Contraia a barriga e enrole o tronco, subindo a cabeça e os ombros. A lombar continua apoiada no bosu.','Desça devagar até as costas acompanharem a curva da bola. Repita 30 vezes.'],
+ er:['Puxar a cabeça com as mãos. Deixe espaço entre o queixo e o peito.','Deixar a cabeça cair para trás na descida.','Usar o balanço da bola para subir. Se perder o equilíbrio, afaste mais os pés.'],
+ q:'abdominal no bosu execução correta'},
 {id:'c5',n:'Puxada na frente, pegada neutra',f:'PUXADA P/ NEUTRA BARRA N6',rx:'3 x 10, 10, 8',reps:[10,10,8],kg:[30,30,35],carga:'30 a 35 kg',tempo:225,eq:'Polia alta com barra de pegada neutra',
  mus:'Grande dorsal, nas laterais das costas. O bíceps ajuda.',
  a:'Braços esticados',b:'Barra perto do peito',caps:['Puxe os cotovelos para baixo, soltando o ar','Aperte as costas por 1 segundo','Suba devagar, puxando o ar','Braços esticados, ombros baixos'],
@@ -138,8 +138,8 @@ c2(t){const h=[184+24*t,204],n=[190+20*t,113],k=[166,268],a=[116,226];
  return[O([84,F-42],42,'#35589a')+`<path d="M52 ${F-60}Q84 ${F-86} 116 ${F-60}" fill="none" stroke="#8fb0ea" stroke-width="4"/>`+mat(130,190)+arm([n[0]+2,n[1]+16],[238+10*t,196],1,1)+leg(h,a,1,1,[-14,-8],k)+M([[h[0]-4,h[1]+8],[k[0]+7,k[1]-20]],12)+leg(h,[266,272],-1)+torso(n,h)+M([[h[0]+9,h[1]-10],[h[0]+8,h[1]+8]],11)+head(n,[n[0]+4,n[1]-27])+arm([n[0],n[1]+16],[242+10*t,194],1),h,[h[0]-8,h[1]+30]]},
 c3(t){const s=[196,72],e=[206,76],g=-98+100*t,w=po(e,47,g);
  return[R(40,20,16,F-20,MT)+R(24,F-10,60,10,MT)+O([60,76],10,ML)+L([[60,76],w],3,'#10211f')+stand(194,arm([198,72],[212,140],1,1),L([s,e],21,SH)+M([[188,70],[198,74]],17)+L([e,w],13,SK)+O(e,9,SK)+O(w,8.5,SK)+L([po(w,8,g+90),po(w,-8,g+90)],6,MT)),w,[190,70]]},
-c4(t){const h=[232,262],m=[186,266],n=P([138,262],[150,232],t),c=P([111,264],[128,212],t),s=P(n,m,.2),hand=[c[0]+2,c[1]-10];
- return[mat(70,300)+arm(s,hand,1,1,P([128,232],[158,194],t))+leg([h[0]+4,h[1]],[322,274],-1,1)+torso(n,h,m)+M([P(n,[190,250],.5),[190,251],[214,251]],11)+head(n,c,-1,P([-80,0],[-38,0],t)[0])+leg(h,[312,274],-1)+arm(s,hand,1,0,P([134,228],[166,198],t)),c,[196,250]]},
+c4(t){const h=[218,238],m=P([173,203],[164,214],t),n=P([122,222],[138,180],t),c=P([95,220],[120,158],t),s=P(n,m,.2),hand=[c[0]+2,c[1]-10],q=(u,y)=>{const a=P(P(n,m,u),P(m,h,u),u);return[a[0]+y*.5,a[1]-y]};
+ return[`<path d="M108 ${F-6}C108 ${F-70} 236 ${F-70} 236 ${F-6}Z" fill="#35589a"/><path d="M122 ${F-22}C126 ${F-36} 136 ${F-44} 148 ${F-48}" fill="none" stroke="#8fb0ea" stroke-width="4" stroke-linecap="round"/>`+R(102,F-9,140,9,MT)+arm(s,hand,1,1,P([110,184],[146,144],t))+leg([h[0]+4,h[1]],[310,274],-1,1)+torso(n,h,m)+M([q(.4,8),q(.55,8),q(.7,8),q(.82,8)],11)+head(n,c,-1,-80+45*t)+leg(h,[300,274],-1)+arm(s,hand,1,0,P([116,186],[152,146],t)),c,q(.6,8)]},
 c5(t){const h=[172,212],n=[164-6*t,121],s=[n[0]+1,n[1]+17],w=P([200,52],[206,130],t),hn=[w[0],w[1]];
  return[R(318,0,18,F,MT)+R(170,-8,166,12,MT)+R(286,F-10,70,10,MT)+O([204,6],9,ML)+L([[204,8],[204,w[1]-16]],3,'#10211f')+R(136,230,76,12,'#35589a')+R(166,240,14,F-240,MT)+leg([h[0]+4,h[1]],[246,274],-1,1)+arm([s[0]+5,s[1]],[w[0]+8,w[1]],1,1)+leg(h,[238,274],-1)+R(204,184,42,15,'#35589a',7)+L([[246,191],[322,191]],6,ML)+torso(n,h)+M([[n[0]-7,n[1]+36],[h[0]-9,h[1]-24]],13)+head(n,[n[0]+2,n[1]-27])+L([[w[0]-9,w[1]-16],[w[0]+20,w[1]-16]],7,ML)+L([[w[0],w[1]-16],[w[0],w[1]+7]],7,ML)+arm(s,hn,1),hn,[n[0]-3,n[1]+50]]},
 c6(t){const h=[142,196],n=[214,139],s=[204,150],w=P([206,241],[164,196],t),v=[25,31];
@@ -191,7 +191,7 @@ const m=$('m');let anim=null,play=!matchMedia('(prefers-reduced-motion:reduce)')
 const home=()=>{const n=EX.filter(full).length,nx=EX.find(e=>!full(e)),e=nx||EX[8],id=cur(),v=S.items[id];
  m.innerHTML=`<section class="field"><div class="w hero"><div>${svg(e,1,0,1)}</div><div class="txt"><h1>Treino C</h1><p>${esc(fmt(id))}${over?' (editando)':''}</p><div class="bar" role="img" aria-label="${n} de 9 exercícios concluídos"><i style="width:${n/9*100}%"></i></div><p><b>${n} de 9 exercícios concluídos</b></p>
  ${nx?`<p>${n||nd(e)?'Próximo':'Comece por'}: ${e.n}</p><a class="btn go" href="#${e.id}">${n||nd(e)?'Continuar treino':'Começar treino'}</a>`:`<p>${v?.fim?'Treino finalizado e salvo no histórico.':'Todas as séries feitas.'}</p>`}
- ${n&&!v?.fim?'<button id="fim">Finalizar treino</button>':''}${over?'<button id="hoje">Voltar para hoje</button>':''}</div></div></section>
+ ${(z=>z?`<p>Último treino: ${esc(fmt(z[0]))}. <a href="#historico" style="color:inherit;font-weight:700">Ver histórico</a></p>`:'')(sess().find(([k])=>k<id))}${n&&!v?.fim?'<button id="fim">Finalizar treino</button>':''}${over?'<button id="hoje">Voltar para hoje</button>':''}</div></div></section>
  <div class="w"><ul class="list">${EX.map((e,i)=>`<li class="${full(e)?'ok':''}"><a href="#${e.id}"><div class="th">${svg(e,1,0,0)}</div><div><h3>${i+1}. ${e.n}</h3><small>${e.rx}${e.carga?', '+e.carga:''}</small></div><div class="tick" aria-label="${nd(e)} de ${e.reps.length} séries">${full(e)?'✓':nd(e)+'/'+e.reps.length}</div></a></li>`).join('')}</ul>
  <p class="note">Os desenhos e textos ajudam a lembrar o movimento, mas não substituem o professor. Se sentir dor aguda, tontura ou formigamento, pare e peça ajuda.</p></div>`;
  if($('fim'))$('fim').onclick=()=>{save(id,{...structuredClone(S.items[id]),fim:Date.now()});over=null;location.hash='#historico'};
