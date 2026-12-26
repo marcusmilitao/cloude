@@ -26,3 +26,7 @@ Com JDK 17+ e o Android SDK 35:
     ./gradlew test
 
 O APK sai em `app/build/outputs/apk/debug/`. `core` contém a detecção, os exercícios e a partida, sem dependência do Android; `app` contém telas, sensores, som e banco de dados.
+
+## Treino C
+
+`treino/index.html` é um app web separado, em um único arquivo: ficha de musculação com exercícios animados, registro de cargas, cronômetro e histórico. Basta abrir no navegador. Os registros ficam no aparelho.
