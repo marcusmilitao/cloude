@@ -29,4 +29,4 @@ O APK sai em `app/build/outputs/apk/debug/`. `core` contém a detecção, os exe
 
 ## Treinos A, B e C
 
-`treino/index.html` é um app web separado, em um único arquivo: ficha de musculação com exercícios animados, registro de cargas, cronômetro e histórico. Basta abrir no navegador. Os registros ficam no aparelho.
+`treino/index.html` é um app web separado, em um único arquivo: ficha de musculação com exercícios animados, registro de cargas, tempo de cada série e do intervalo com aviso sonoro, e histórico. Basta abrir no navegador. No navegador, os registros ficam no aparelho.
