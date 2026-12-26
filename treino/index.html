@@ -26,7 +26,7 @@ svg{display:block;width:100%;height:auto}
 .list{list-style:none;margin:20px 0;padding:0;display:grid;gap:0 32px}
 .list a{display:grid;grid-template-columns:104px 1fr 44px;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
 .list .th{background:var(--field);border-radius:8px;overflow:hidden}
-.list small,.mut{color:var(--mut);font-size:15px}
+.list small{display:block;line-height:1.35;padding-top:3px}.list small,.mut{color:var(--mut);font-size:15px}
 .tick{font-weight:700;text-align:center;font-size:15px}.ok .tick{background:var(--red);color:#fff;border-radius:50%;width:40px;height:40px;display:grid;place-items:center}
 .ctl{display:flex;flex-wrap:wrap;gap:8px;padding:10px 0}.ctl button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .cap{min-height:56px;font-weight:600;font-size:19px;line-height:1.3;color:var(--ink)}
@@ -226,9 +226,14 @@ const ALL=[
  a:'Corpo inclinado, braços esticados',b:'Mãos perto da testa',caps:['Dobre os cotovelos e puxe o corpo, soltando o ar','Aperte o bíceps','Volte devagar, puxando o ar','Corpo reto, da cabeça aos pés'],
  st:['Fique de frente para o ponto em que a fita está presa e segure as alças, palmas para cima.','Ande com os pés para a frente e incline o corpo para trás, com os braços esticados.','Mantenha o corpo reto como uma tábua.','Dobre os cotovelos e leve as mãos em direção à testa. Os cotovelos ficam altos.','Volte devagar. Quanto mais inclinado o corpo, mais difícil.'],
  er:['Deixar os cotovelos caírem.','Dobrar o quadril.','Voltar soltando o corpo.'],
- obs:'Entendi “funcional” como a fita de suspensão, porque a ficha não traz carga. Se você faz com halter, elástico ou polia, me avise. Na ficha este item está com o número 18.',q:'rosca bíceps TRX fita de suspensão'}];
+ obs:'Entendi “funcional” como a fita de suspensão, porque a ficha não traz carga. Se você faz com halter, elástico ou polia, me avise.',q:'rosca bíceps TRX fita de suspensão'}];
 ALL.push({...ALL.find(e=>e.id=='c2'),id:'a1'});
 ALL.sort((x,y)=>x.id[0]<y.id[0]?-1:x.id[0]>y.id[0]?1:x.id.slice(1)-y.id.slice(1));
+// músculo principal, descanso sugerido entre séries e antes do próximo exercício (segundos)
+const INF={a1:['Iliopsoas e reto femoral (frente do quadril e da coxa)',30,30],a2:['Isquiotibiais (parte de trás da coxa)',30,30],a3:['Panturrilha e tornozelo',0,30],a4:['Abdômen',45,60],a5:['Quadríceps (frente da coxa) e glúteos',90,120],a6:['Quadríceps (frente da coxa) e glúteos',90,120],a7:['Isquiotibiais (parte de trás da coxa)',60,90],a8:['Adutores (parte de dentro da coxa)',60,90],a9:['Glúteos',90,120],a10:['Panturrilha',60,90],
+b1:['Rotadores da coluna (meio das costas)',0,30],b2:['Ombros e grande dorsal',0,30],b3:['Ombros e músculos das escápulas',0,30],b4:['Oblíquos (lateral da barriga)',45,60],b5:['Peitoral, parte de cima',90,120],b6:['Peitoral',60,90],b7:['Meio das costas e grande dorsal',90,90],b8:['Grande dorsal (lateral das costas)',90,90],b9:['Ombros e trapézio',60,90],b10:['Deltoide lateral (lado do ombro)',60,90],b11:['Tríceps (parte de trás do braço)',60,90],b12:['Bíceps (frente do braço)',60,90],
+c1:['Grande dorsal (lateral das costas)',0,30],c2:['Iliopsoas e reto femoral (frente do quadril e da coxa)',30,30],c3:['Subescapular (dentro do ombro)',45,60],c4:['Reto abdominal',45,60],c5:['Grande dorsal (lateral das costas)',90,90],c6:['Meio das costas e grande dorsal',90,90],c7:['Deltoides (ombros)',90,90],c8:['Bíceps (frente do braço)',60,90],c9:['Bíceps e braquial (frente do braço)',60,90]};
+for(const e of ALL)[e.mp,e.ds,e.de]=INF[e.id];
 const WK={A:'Pernas, glúteos e abdômen',B:'Peito, costas, ombros, tríceps e bíceps',C:'Costas, ombros, bíceps e abdômen'};
 let wk='A',EX=[];const setWk=l=>{wk=l;EX=ALL.filter(e=>e.id[0]==l.toLowerCase())};
 
@@ -345,6 +350,7 @@ const rows=e=>{const v=S.items[cur()];if(v&&!v.del&&v.ex[e.id])return v.ex[e.id]
 const setRow=(e,i,p)=>{const id=cur(),v=S.items[id]&&!S.items[id].del?structuredClone(S.items[id]):{ex:{}};const a=structuredClone(rows(e));Object.assign(a[i],p);v.ex[e.id]=a;save(id,v)};
 const nd=e=>rows(e).filter(x=>x.ok).length,full=e=>nd(e)==e.reps.length;
 const fmt=k=>{const[y,m,d]=k.slice(2).split('-');return new Date(y,m-1,d).toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})};
+const rest=e=>S.rests?.[e.id]??e.ds;
 const num=n=>n==null?'':String(n).replace('.',',');
 
 // abre no treino em andamento, ou no próximo da sequência A, B, C
@@ -353,8 +359,8 @@ const num=n=>n==null?'':String(n).replace('.',',');
 // ---------- Cronômetro ----------
 let T=null,ac=null;
 const beep=()=>{try{for(const d of[0,.25,.5]){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.25;o.connect(g).connect(ac.destination);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.15)}}catch{}try{navigator.vibrate?.([200,100,200])}catch{}};
-const start=(s,l)=>{try{ac=ac||new(window.AudioContext||webkitAudioContext)();ac.resume()}catch{}T={end:Date.now()+s*1e3,l};tick()};
-const tick=()=>{$('t').hidden=!T;if(!T)return;const r=Math.max(0,Math.ceil((T.end-Date.now())/1e3));$('tt').textContent=`${Math.floor(r/60)}:${pad(r%60)}`;if(!r&&!T.z){T.z=1;beep()}if(r)T.z=0;$('t').className=r?'':'end';$('tl').textContent=r?T.l:/^(Seg|Con)/.test(T.l)?'Pronto, pode parar':'Hora da próxima série'};
+const start=(s,l,nx)=>{try{ac=ac||new(window.AudioContext||webkitAudioContext)();ac.resume()}catch{}T={end:Date.now()+s*1e3,l,nx};tick()};
+const tick=()=>{$('t').hidden=!T;if(!T)return;const r=Math.max(0,Math.ceil((T.end-Date.now())/1e3));$('tt').textContent=`${Math.floor(r/60)}:${pad(r%60)}`;if(!r&&!T.z){T.z=1;beep()}if(r)T.z=0;$('t').className=r?'':'end';$('tl').textContent=r?T.l:/^(Seg|Con)/.test(T.l)?'Pronto, pode parar':T.nx?'Hora do próximo exercício':'Hora da próxima série'};
 setInterval(tick,250);
 $('tx').onclick=()=>{T=null;tick()};$('tm').onclick=()=>{T.end=Math.max(T.end,Date.now())+15e3;tick()};
 
@@ -364,7 +370,7 @@ const home=()=>{const n=EX.filter(full).length,nx=EX.find(e=>!full(e)),e=nx||EX.
  m.innerHTML=`<div class="w pick" role="group" aria-label="Escolha o treino">${Object.entries(WK).map(([l,g])=>{const z=sess().find(([k])=>k[0]==l);return`<button data-w="${l}" aria-pressed="${l==wk}"><b>${l}</b><span>${g}<small>${z?'Último: '+z[0].slice(10)+'/'+z[0].slice(7,9):'Ainda não registrado'}</small></span></button>`}).join('')}</div><section class="field"><div class="w hero"><div>${svg(e,1,0,1)}</div><div class="txt"><h1>Treino ${wk}: ${WK[wk].toLowerCase()}</h1><p>${esc(fmt(id))}${over?' (editando)':''}</p><div class="bar" role="img" aria-label="${n} de ${EX.length} exercícios concluídos"><i style="width:${n/EX.length*100}%"></i></div><p><b>${n} de ${EX.length} exercícios concluídos</b></p>
  ${nx?`<p>${n||nd(e)?'Próximo':'Comece por'}: ${e.n}</p><a class="btn go" href="#${e.id}">${n||nd(e)?'Continuar treino':'Começar treino'}</a>`:`<p>${v?.fim?'Treino finalizado e salvo no histórico.':'Todas as séries feitas.'}</p>`}
  ${(z=>z?`<p>Último treino ${wk}: ${esc(fmt(z[0]))}. <a href="#historico" style="color:inherit;font-weight:700">Ver histórico</a></p>`:'')(sess().find(([k])=>k[0]==wk&&k.slice(2)<id.slice(2)))}${n&&!v?.fim?'<button id="fim">Finalizar treino</button>':''}${over?'<button id="hoje">Voltar para hoje</button>':''}</div></div></section>
- <div class="w"><ul class="list">${EX.map((e,i)=>`<li class="${full(e)?'ok':''}"><a href="#${e.id}"><div class="th">${svg(e,1,0,0)}</div><div><h3>${i+1}. ${e.n}</h3><small><b>${e.g}</b><br>${e.rx}${e.carga?', '+e.carga:''}</small></div><div class="tick" aria-label="${nd(e)} de ${e.reps.length} séries">${full(e)?'✓':nd(e)+'/'+e.reps.length}</div></a></li>`).join('')}</ul>
+ <div class="w"><ul class="list">${EX.map((e,i)=>`<li class="${full(e)?'ok':''}"><a href="#${e.id}"><div class="th">${svg(e,1,0,0)}</div><div><h3>${i+1}. ${e.n}</h3><small><b>${e.mp}</b><br>${e.rx}${e.carga?', '+e.carga:''}<br>${[e.ds&&`Descanso: ${e.ds} s entre séries`,i<EX.length-1&&`${e.ds?'':'Descanso: '}${e.de} s até o próximo`].filter(Boolean).join(', ')}</small></div><div class="tick" aria-label="${nd(e)} de ${e.reps.length} séries">${full(e)?'✓':nd(e)+'/'+e.reps.length}</div></a></li>`).join('')}</ul>
  <p class="note">Os desenhos e textos ajudam a lembrar o movimento, mas não substituem o professor. Se sentir dor aguda, tontura ou formigamento, pare e peça ajuda.</p></div>`;
  m.querySelector('.pick').onclick=q=>{const l=q.target.closest('button')?.dataset.w;if(l){over=null;setWk(l);home();m.querySelector(`[data-w=${l}]`).focus()}};
  if($('fim'))$('fim').onclick=()=>{save(id,{...structuredClone(S.items[id]),fim:Date.now()});over=null;location.hash='#historico'};
@@ -374,20 +380,21 @@ const setsHtml=e=>{const k=!!e.kg,a=rows(e),l=last(e);return`<h2>${e.lado?'Marqu
  <div class="set h"><span></span><span>${k?'Carga (kg)':''}</span><span>${e.seg?'Seg.':'Reps'}</span><span>Feito</span></div>
  ${a.map((x,i)=>`<div class="set"><b>${i+1}ª</b>${k?`<div class="kg"><button data-d="-1" data-i="${i}" aria-label="Menos 1 kg, série ${i+1}">−</button><input id="kg${i}" data-i="${i}" data-f="kg" inputmode="decimal" aria-label="Carga da série ${i+1} em kg" value="${esc(num(x.kg))}" placeholder="–"><button data-d="1" data-i="${i}" aria-label="Mais 1 kg, série ${i+1}">+</button></div>`:e.seg?`<button data-s="1">Cronometrar ${e.seg} s</button>`:'<span class="mut">Peso do corpo</span>'}<input id="r${i}" data-i="${i}" data-f="r" inputmode="numeric" aria-label="${e.seg?'Segundos':'Repetições'} da série ${i+1}" value="${esc(num(x.r))}"><button class="chk" data-c="${i}" aria-pressed="${!!x.ok}" aria-label="Série ${i+1} feita">${x.ok?'✓':''}</button></div>`).join('')}
  ${l&&k?`<p class="mut">Última vez: ${l.filter(x=>x.ok).map(x=>`${esc(num(x.kg))||'–'} kg x ${esc(num(x.r))}`).join(', ')}</p>`:''}
- <div class="ctl" role="group" aria-label="Descanso entre séries"><span class="mut" style="align-self:center">Descanso</span>${[30,45,60,90].map(s=>`<button data-r="${s}" aria-pressed="${S.rest==s}">${s} s</button>`).join('')}<button data-go="1">Iniciar</button></div>`};
+ ${e.ds?`<p style="padding-top:10px"><b>Descanso entre séries</b></p><div class="ctl" role="group" aria-label="Descanso entre séries">${[30,45,60,90,120].map(x=>`<button data-r="${x}" aria-pressed="${rest(e)==x}">${x} s</button>`).join('')}<button data-go="1">Iniciar</button></div>`:''}
+ <p class="mut">${e.ds?`Sugestão: ${e.ds} s entre séries. `:''}O cronômetro começa sozinho quando você marca uma série${EX.at(-1)==e?'':`. Depois da última, ele conta ${e.de} s até o próximo exercício`}. Se o professor indicar outro tempo, siga o dele.</p>`};
 
 const bindSets=e=>{const b=$('sets');b.innerHTML=setsHtml(e);
  b.onclick=q=>{const d=q.target.closest('button')?.dataset;if(!d)return;
   if(d.d){const i=+d.i,x=Math.max(0,(rows(e)[i].kg??0)+ +d.d);setRow(e,i,{kg:x});$('kg'+i).value=num(x);return}
-  if(d.s)return start(e.seg,e.mv?'Continue subindo e descendo':'Segure a posição');if(d.go)return start(S.rest,'Descanso');
-  if(d.r){S.rest=+d.r;local()}
-  if(d.c){const i=+d.c,ok=!rows(e)[i].ok;setRow(e,i,{ok});if(ok&&!full(e))start(S.rest,'Descanso');else if(ok){T=null;tick()}}
+  if(d.s)return start(e.seg,e.mv?'Continue subindo e descendo':'Segure a posição');if(d.go)return start(rest(e),'Descanso entre séries');
+  if(d.r){S.rests={...S.rests,[e.id]:+d.r};local()}
+  if(d.c){const i=+d.c,ok=!rows(e)[i].ok;setRow(e,i,{ok});if(ok&&!full(e))start(rest(e),'Descanso entre séries');else if(ok){if(EX.some(x=>!full(x)))start(e.de,'Descanso até o próximo exercício',1);else{T=null;tick()}}}
   const f=d.c?`[data-c="${d.c}"]`:`[data-r="${d.r}"]`;bindSets(e);b.querySelector(f)?.focus()};
  b.oninput=q=>{const{i,f}=q.target.dataset;const v=parseFloat(q.target.value.replace(',','.'));setRow(e,+i,{[f]:isFinite(v)&&v>=0?v:null})}};
 
 const detail=e=>{if(!EX.includes(e)){setWk(e.id[0].toUpperCase());over=null}const i=EX.indexOf(e),p=EX[i-1],n=EX[i+1],code=e.f.match(/\b(N\d|DIF\d|NA\d|AN\d)\b/g),nt=S.items.notas?.[e.id]||'';clock=0;
  m.innerHTML=`<section class="field"><div class="w hero"><div><svg id="sc" viewBox="${vb(e,1)}" role="img" aria-label="Animação: ${e.n}"></svg></div><div class="txt"><p><b>Treino ${wk}</b>, ${e.g.toLowerCase()}</p><h1>${i+1}. ${e.n}</h1><p class="cap" id="cap"></p><div class="ctl"><button data-a="play" aria-pressed="false">Pausar</button><button data-a="slow" aria-pressed="false">Lento</button><button data-a="0" aria-pressed="false">Início</button><button data-a="1" aria-pressed="false">Final</button>${(e.vr||[]).map((v,j)=>`<button data-v="${j}" aria-pressed="${!j}">${v}</button>`).join('')}</div></div></div></section>
- <div class="w"><dl class="facts"><div><dt>Séries e repetições</dt><dd>${e.rx}</dd></div>${e.carga?`<div><dt>Carga</dt><dd>${e.carga}</dd></div>`:''}${e.tempo?`<div><dt>Tempo na ficha</dt><dd>${e.tempo} s</dd></div>`:''}<div><dt>Equipamento</dt><dd>${e.eq}</dd></div></dl>
+ <div class="w"><dl class="facts"><div><dt>Músculo principal</dt><dd>${e.mp}</dd></div><div><dt>Séries e repetições</dt><dd>${e.rx}</dd></div>${e.carga?`<div><dt>Carga</dt><dd>${e.carga}</dd></div>`:''}${e.tempo?`<div><dt>Tempo na ficha</dt><dd>${e.tempo} s</dd></div>`:''}<div><dt>Descanso sugerido entre séries</dt><dd>${e.ds?e.ds+' s':'Série única'}</dd></div>${n?`<div><dt>Descanso sugerido até o próximo exercício</dt><dd>${e.de} s</dd></div>`:''}<div><dt>Equipamento</dt><dd>${e.eq}</dd></div></dl>
  <div class="two"><div><section id="sets"></section><section><h2>Como fazer</h2><ol>${e.st.map(s=>`<li>${s}</li>`).join('')}</ol></section></div>
  <div><section><h2>Do início ao final</h2><div class="stills"><figure><div>${svg(e,0,0,3)}</div><figcaption>Início: ${e.a.toLowerCase()}</figcaption></figure><figure><div>${svg(e,1,0,1)}</div><figcaption>Final: ${e.b.toLowerCase()}</figcaption></figure></div></section>
  <section><h2>Onde você deve sentir</h2><p>${e.mus}</p></section><section><h2>Evite</h2><ul>${e.er.map(s=>`<li>${s}</li>`).join('')}</ul></section>
