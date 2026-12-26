@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Acorda, Zumbi!</string>
+    <color name="background">#1E1442</color>
+    <color name="icon">#5B3FA8</color>
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:colorAccent">#FFD34D</item>
+    </style>
+</resources>
