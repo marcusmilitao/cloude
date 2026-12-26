@@ -29,7 +29,9 @@ svg{display:block;width:100%;height:auto}
 .list small{display:block;line-height:1.35;padding-top:3px}.list small,.mut{color:var(--mut);font-size:15px}
 .tick{font-weight:700;text-align:center;font-size:15px}.ok .tick{background:var(--red);color:#fff;border-radius:50%;width:40px;height:40px;display:grid;place-items:center}
 .ctl{display:flex;flex-wrap:wrap;gap:8px;padding:10px 0}.ctl button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.cap{min-height:56px;font-weight:600;font-size:19px;line-height:1.3;color:var(--ink)}
+.now{list-style:none;margin:0;padding:0;width:100%;display:grid;gap:4px}.now li{display:grid;grid-template-columns:32px 1fr;gap:10px;align-items:center;padding:6px 10px;border-radius:8px;line-height:1.3;font-weight:500}.now b{width:30px;height:30px;border-radius:50%;border:2px solid currentColor;display:grid;place-items:center;font-size:16px;line-height:1}
+.now .on{background:var(--ink);color:var(--bg)}.now .on b{background:var(--red);border-color:var(--red);color:#fff}
+.scn{position:relative}#no{position:absolute;z-index:1;top:0;left:0;width:52px;height:52px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font:700 34px/1 "Barlow Condensed",sans-serif}
 .two{display:grid;gap:32px;padding-block:24px}.two>div{display:grid;gap:32px;align-content:start}
 .facts{display:flex;flex-wrap:wrap;gap:8px 28px;margin:14px 0 0}.facts div{display:grid}.facts dt{font-size:14px;color:var(--mut)}.facts dd{margin:0;font:700 26px/1.1 "Barlow Condensed",sans-serif}
 .set{display:grid;grid-template-columns:26px 1fr 60px 52px;gap:8px;align-items:center;padding:7px 0}
@@ -46,7 +48,7 @@ ol,ul{margin:0;padding-left:24px}li{padding:4px 0}li::marker{font-weight:700;col
 #t.end{background:var(--red)}#t.end button{background:#a32515}
 .sess{border-bottom:1px solid var(--line);padding:18px 0}.sess header{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sess h3{flex:1}
 .ev{display:grid;gap:4px;padding:10px 0}.ev .r{display:grid;grid-template-columns:56px 1fr 62px;gap:8px;align-items:center;font-size:15px}
-@media(min-width:760px){.pick{grid-template-columns:repeat(3,1fr)}.hero{grid-template-columns:1.15fr 1fr;gap:40px;padding-bottom:0}.list{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr 1fr;gap:48px}}
+@media(min-width:760px){.pick{grid-template-columns:repeat(3,1fr)}.hero{grid-template-columns:1.15fr 1fr;gap:40px;padding-bottom:0}.hero>div:first-child{align-self:end}.hero .txt{position:relative;z-index:1;padding-bottom:44px}.list{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr 1fr;gap:48px}}
 </style></head><body>
 <header class="w"><nav aria-label="Seções"><a href="#treino" id="n1">Treino</a><a href="#historico" id="n2">Histórico</a></nav></header>
 <main id="m"></main>
@@ -108,7 +110,7 @@ const ALL=[
  q:'rosca simultânea halteres em pé'},
 {id:'c9',alt:1,g:'Bíceps',n:'Rosca martelo, um braço de cada vez',f:'ROSCA NEUTRA ALTERN C/ HALTERES N1',rx:'3 x 10, 10, 8 em cada braço',reps:[10,10,8],kg:[6,6,7],carga:'6 a 7 kg em cada mão',eq:'Dois halteres',
  mus:'Braquial e bíceps, na frente do braço, e braquiorradial, no antebraço.',
- a:'Palmas viradas para o corpo',b:'Um braço sobe, o outro espera',caps:['Suba um halter, soltando o ar','Polegar apontando para cima','Desça devagar, puxando o ar','Agora o outro braço'],
+ a:'Palmas viradas para o corpo',b:'Um braço sobe, o outro espera',caps:['Suba um halter, soltando o ar','Polegar apontando para cima','Desça devagar, puxando o ar, e troque de braço','Um halter em cada mão, braços esticados'],
  st:['Fique em pé, com um halter em cada mão e as palmas viradas para o corpo.','Suba um halter sem girar o punho, como quem segura um martelo.','Pare perto do ombro. O outro braço fica parado.','Desça devagar até esticar o braço.','Repita com o outro braço. Conte as repetições de cada lado.'],
  er:['Girar o punho no caminho. A palma olha sempre para dentro.','Balançar o tronco a cada troca.','Começar um braço antes de terminar o outro.'],
  q:'rosca martelo alternada halteres'},
@@ -393,7 +395,7 @@ const bindSets=e=>{const b=$('sets');b.innerHTML=setsHtml(e);
  b.oninput=q=>{const{i,f}=q.target.dataset;const v=parseFloat(q.target.value.replace(',','.'));setRow(e,+i,{[f]:isFinite(v)&&v>=0?v:null})}};
 
 const detail=e=>{if(!EX.includes(e)){setWk(e.id[0].toUpperCase());over=null}const i=EX.indexOf(e),p=EX[i-1],n=EX[i+1],code=e.f.match(/\b(N\d|DIF\d|NA\d|AN\d)\b/g),nt=S.items.notas?.[e.id]||'';clock=0;
- m.innerHTML=`<section class="field"><div class="w hero"><div><svg id="sc" viewBox="${vb(e,1)}" role="img" aria-label="Animação: ${e.n}"></svg></div><div class="txt"><p><b>Treino ${wk}</b>, ${e.g.toLowerCase()}</p><h1>${i+1}. ${e.n}</h1><p class="cap" id="cap"></p><div class="ctl"><button data-a="play" aria-pressed="false">Pausar</button><button data-a="slow" aria-pressed="false">Lento</button><button data-a="0" aria-pressed="false">Início</button><button data-a="1" aria-pressed="false">Final</button>${(e.vr||[]).map((v,j)=>`<button data-v="${j}" aria-pressed="${!j}">${v}</button>`).join('')}</div></div></div></section>
+ m.innerHTML=`<section class="field"><div class="w hero"><div class="scn"><b id="no" aria-hidden="true">1</b><svg id="sc" viewBox="${vb(e,1)}" role="img" aria-label="Animação: ${e.n}"></svg></div><div class="txt"><p><b>Treino ${wk}</b>, ${e.g.toLowerCase()}</p><h1>${i+1}. ${e.n}</h1><ol class="now" id="now">${[3,0,1,2].map(j=>`<li><b>${j==3?1:j+2}</b><span>${e.caps[j]}</span></li>`).join('')}</ol><div class="ctl"><button data-a="play" aria-pressed="false">Pausar</button><button data-a="slow" aria-pressed="false">Lento</button><button data-a="0" aria-pressed="false">Início</button><button data-a="1" aria-pressed="false">Final</button>${(e.vr||[]).map((v,j)=>`<button data-v="${j}" aria-pressed="${!j}">${v}</button>`).join('')}</div></div></div></section>
  <div class="w"><dl class="facts"><div><dt>Músculo principal</dt><dd>${e.mp}</dd></div><div><dt>Séries e repetições</dt><dd>${e.rx}</dd></div>${e.carga?`<div><dt>Carga</dt><dd>${e.carga}</dd></div>`:''}${e.tempo?`<div><dt>Tempo na ficha</dt><dd>${e.tempo} s</dd></div>`:''}<div><dt>Descanso sugerido entre séries</dt><dd>${e.ds?e.ds+' s':'Série única'}</dd></div>${n?`<div><dt>Descanso sugerido até o próximo exercício</dt><dd>${e.de} s</dd></div>`:''}<div><dt>Equipamento</dt><dd>${e.eq}</dd></div></dl>
  <div class="two"><div><section id="sets"></section><section><h2>Como fazer</h2><ol>${e.st.map(s=>`<li>${s}</li>`).join('')}</ol></section></div>
  <div><section><h2>Do início ao final</h2><div class="stills"><figure><div>${svg(e,0,0,3)}</div><figcaption>Início: ${e.a.toLowerCase()}</figcaption></figure><figure><div>${svg(e,1,0,1)}</div><figcaption>Final: ${e.b.toLowerCase()}</figcaption></figure></div></section>
@@ -405,9 +407,9 @@ const detail=e=>{if(!EX.includes(e)){setWk(e.id[0].toUpperCase());over=null}cons
  bindSets(e);
  $('nota').oninput=q=>save('notas',{...(S.items.notas||{}),[e.id]:q.target.value});
  let hold=null,vr=0;const bt=m.querySelectorAll('[data-a]'),sync=()=>{bt[0].textContent=play&&hold==null?'Pausar':'Reproduzir';bt[1].setAttribute('aria-pressed',!!slow);bt[2].setAttribute('aria-pressed',hold===0);bt[3].setAttribute('aria-pressed',hold===1)};
- const seg=[1.6,e.seg&&!e.mv?2.5:.8,2.4,.7],tot=seg.reduce((a,b)=>a+b),ez=x=>x*x*(3-2*x);let pt=0,lc='';
- const paint=()=>{let t,c,k=vr;if(hold!=null){t=hold;c=hold?e.b:e.a}else{const q=clock%tot;if(e.alt)k=Math.floor(clock/tot)%2;let s=0,o=q;while(o>seg[s])o-=seg[s++];t=[ez(o/seg[0]),1,1-ez(o/seg[2]),0][s];c=e.caps[s]}
-  $('sc').innerHTML=fig(e.id,t,k,2);if(c!=lc)$('cap').textContent=lc=c};
+ const seg=[1.5,1.8,e.seg&&!e.mv?2.8:1.2,2.4],tot=seg.reduce((a,b)=>a+b),ez=x=>x*x*(3-2*x);const li=[...$('now').children];let pt=0,lc=-1;
+ const paint=()=>{let t,c,k=vr;if(hold!=null){t=hold;c=hold?2:0}else{const q=clock%tot;if(e.alt)k=Math.floor(clock/tot)%2;let s=0,o=q;while(o>seg[s])o-=seg[s++];t=[0,ez(o/seg[1]),1,1-ez(o/seg[3])][s];c=s}
+  $('sc').innerHTML=fig(e.id,t,k,2);if(c!=lc){lc=c;li.forEach((x,j)=>x.classList.toggle('on',j==c));$('no').textContent=c+1}};
  m.querySelector('.hero .ctl').onclick=q=>{const a=q.target.dataset.a,v=q.target.dataset.v;if(v){vr=+v;for(const b of m.querySelectorAll('[data-v]'))b.setAttribute('aria-pressed',b.dataset.v==v);return paint()}if(!a)return;if(a=='play'){play=hold!=null||!play;hold=null}else if(a=='slow'){slow=!slow;hold=null;play=true}else hold=+a;sync();paint()};
  const loop=n=>{if(play&&hold==null&&pt){clock+=Math.min(.1,(n-pt)/1e3)*(slow?.45:1);paint()}pt=n;anim=requestAnimationFrame(loop)};
  sync();paint();anim=requestAnimationFrame(loop)};
