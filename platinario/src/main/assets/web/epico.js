@@ -1,10 +1,14 @@
 // Filme da platina: o personagem joga, o golpe final vira carta e a raridade é carimbada.
-import { CW, CH, NIVEIS, tela, faixaRaridade, gema, pct } from './carta.js';
-import { girar, comBrilho, fundo, faiscas, explosao, clarao, lim, fase, sai } from './anim.js';
-import { ACOES, chave } from './acao.js';
+import { CW, CH, NIVEIS, tela, faixaRaridade, cobrir, pct } from './carta.js';
+import { quadro, MODOS, girar, comBrilho, fundo, faiscas, explosao, clarao, lim, fase, sai } from './anim.js';
+import { chave } from './acao.js';
+import { ACOES, NATIVAS, acaoDe } from './elenco.js';
 import { sorteio } from './cenas.js';
 const VW = 750, VH = 1000, TAU = Math.PI * 2;
-export const DURACAO = { ultra: 8.4, muito: 7.4, rara: 6.6, comum: 6 };
+const DURACAO = { ultra: 8.4, muito: 7.4, rara: 6.6, comum: 6 };
+/** Desenha qualquer animação no instante t, de 0 a 1. */
+export const duracao = (c, modo) => modo === 'acao' ? DURACAO[c.nivel] : MODOS[modo].s;
+export const pintar = (g, W, H, F, c, modo, t) => modo === 'acao' ? filme(g, W, H, F, c, t * DURACAO[c.nivel]) : quadro(g, W, H, F, c, modo, t);
 const io = x => x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2;
 let palco, solto, inteira;
 const limpa = (c, w, h) => { if (!c || c.width !== w || c.height !== h) c = tela(w, h); const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h); return c; };
@@ -12,18 +16,18 @@ const limpa = (c, w, h) => { if (!c || c.width !== w || c.height !== h) c = tela
 function quando(R, a) { let x = 0, y = 6; for (let i = 0; i < 30; i++) { const m = (x + y) / 2; R.tempo(m) < a ? x = m : y = m; } return y; }
 
 export function filme(g, W, H, F, c, s) {
-  const R = ACOES[c.cena], n = NIVEIS[c.nivel], forca = n.gemas, imp = quando(R, R.impacto), ta = R.tempo(s), u = W / VW;
+  const R = c.clipe || ACOES[acaoDe(c)], nativa = NATIVAS[c.cena] === R || !!c.clipe, amb = nativa ? null : { arte: F.borrada, matiz: F.cor.h }, n = NIVEIS[c.nivel], forca = n.gemas, corta = forca === 4, imp = quando(R, R.impacto), ta = R.tempo(s), u = W / VW;
   g.save(); g.imageSmoothingQuality = 'high';
   const pausa = forca === 4 ? 0.22 : 0.1, vira = imp + pausa + 0.28, assenta = vira + 0.95, m = io(fase(s, vira, assenta));
   const tremor = R.tremor(ta), sx = Math.sin(s * 131) * tremor * u, sy = Math.cos(s * 113) * tremor * u;
   if (m <= 0) {
     const cam = chave(ta, R.camera.map(([t, v]) => [t, { x: v[0], y: v[1], z: v[2] }]));
     g.save(); g.translate(W / 2 + sx, H / 2 + sy); g.scale(u * cam.z, u * cam.z); g.translate(-cam.x, -cam.y);
-    R.mundo(g, ta); R.ator(g, ta, true); R.frente(g, ta); g.restore();
+    R.mundo(g, ta, amb); R.ator(g, ta, true, amb); R.frente(g, ta); g.restore();
     const f = s - imp;
-    if (R.rasgo && f >= 0 && f < pausa) quadroDeImpacto(g, W, H, R, ta, u, f / pausa);
-    else if (f >= pausa || !R.rasgo) clarao(g, W, H, 0.95 * (1 - (f - (R.rasgo ? pausa : 0)) / 0.2) * (f >= 0 ? 1 : 0));
-    if (R.rasgo && f >= pausa) rasgo(g, W, H, fase(f, pausa, pausa + 0.3));
+    if (corta && f >= 0 && f < pausa) quadroDeImpacto(g, W, H, R, ta, u, f / pausa, amb);
+    else if (f >= pausa || !corta) clarao(g, W, H, 0.95 * (1 - (f - (corta ? pausa : 0)) / 0.2) * (f >= 0 ? 1 : 0));
+    if (corta && f >= pausa) rasgo(g, W, H, fase(f, pausa, pausa + 0.3));
     g.restore(); return;
   }
   // Depois do golpe: a câmera recua e o mundo vira a arte da carta.
@@ -37,8 +41,10 @@ export function filme(g, W, H, F, c, s) {
   const res = Math.min(1.45, Math.max(0.6, kFim * 1.05)), pw = Math.round(CW * res), ph = Math.round(CH * res), q = 706 / VW;
   palco = limpa(palco, pw, ph); const p = palco.getContext('2d'); p.scale(res, res);
   p.save(); p.beginPath(); p.roundRect(22, 22, 706, 652, [25, 25, 0, 0]); p.clip(); p.translate(22, 22); p.scale(q, q); p.translate(0, -196);
-  const fora = R.salta ? io(fase(s, assenta - 0.35, assenta + 0.35)) : 0;
-  R.mundo(p, ta); p.globalAlpha = 1 - lim(fora * 1.5 - 0.5); R.ator(p, ta, true); p.globalAlpha = 1; R.frente(p, ta); p.restore();
+  const salta = nativa ? R.salta || 0 : 0, fora = salta ? io(fase(s, assenta - 0.35, assenta + 0.35)) : 0;
+  R.mundo(p, ta, amb); p.globalAlpha = 1 - lim(fora * 1.5 - 0.5); R.ator(p, ta, true, amb); p.globalAlpha = 1; R.frente(p, ta); p.restore();
+  // No fim, a arte do jogo entra em foco no lugar do cenário
+  if (amb) { const foco = io(fase(s, vira + 0.35, assenta + 0.15)); if (foco > 0) { p.save(); p.beginPath(); p.roundRect(22, 22, 706, 652, [25, 25, 0, 0]); p.clip(); p.globalAlpha = foco; const z = 1 + 0.12 * (1 - sai(fase(s, vira, assenta + 1))); p.translate(375, 347); p.scale(z, z); p.translate(-375, -347); cobrir(p, F.arte, 22, 22, 706, 650); p.restore(); } }
   p.drawImage(F.vazada, 0, 0, CW, CH);
   const acesas = Math.floor(lim((s - assenta - 0.1) / 0.16, 0, forca));
   if (e >= 0) faixaRaridade(p, c, forca); else { p.fillStyle = 'rgba(255,255,255,.1)'; p.fillRect(22, 758, 706, 106); for (let i = 0; i < 4; i++) { const z = (s - assenta - 0.1) / 0.16 - i, x = 375 + (i - 1.5) * 96, on = i < acesas; p.save(); p.translate(x, 811); const r = on ? 1 + 0.9 * Math.exp(-(z - 1) * 6) : 1; p.scale(r, r); p.fillStyle = on ? n.metal[(i + 1) % n.metal.length] : 'rgba(255,255,255,.16)'; p.beginPath(); p.moveTo(0, -34); p.lineTo(26, 0); p.lineTo(0, 34); p.lineTo(-26, 0); p.fill(); if (on) { p.fillStyle = 'rgba(255,255,255,.8)'; p.beginPath(); p.moveTo(0, -22); p.lineTo(16, 0); p.lineTo(0, 0); p.fill(); } p.restore(); } }
@@ -47,9 +53,9 @@ export function filme(g, W, H, F, c, s) {
   // O personagem sai da moldura, com paralaxe
   const sai3 = fora;
   if (sai3 > 0) {
-    solto = limpa(solto, W, H); const z = solto.getContext('2d'), K = alt / CH, par = Math.sin(balanco) * -95 * K * R.salta;
+    solto = limpa(solto, W, H); const z = solto.getContext('2d'), K = alt / CH, par = Math.sin(balanco) * -95 * K * salta;
     z.translate(W / 2 - CW / 2 * K + par, cy - alt / 2); z.scale(K, K); z.translate(22, 22); z.scale(q, q); z.translate(0, -196);
-    R.ator(z, ta, false); z.setTransform(1, 0, 0, 1, 0, 0);
+    R.ator(z, ta, false, amb); z.setTransform(1, 0, 0, 1, 0, 0);
     const y0 = cy - alt / 2 + 600 * K, y1 = cy - alt / 2 + 640 * K, f = z.createLinearGradient(0, y0, 0, y1); f.addColorStop(0, 'rgba(0,0,0,0)'); f.addColorStop(1, '#000');
     z.globalCompositeOperation = 'destination-out'; z.fillStyle = f; z.fillRect(0, y0, W, H);
     g.globalAlpha = lim(sai3 * 1.5); g.drawImage(solto, 0, 0); g.globalAlpha = 1;
@@ -60,9 +66,10 @@ export function filme(g, W, H, F, c, s) {
   g.restore();
 }
 /** Dois tons, como quadro de mangá, no instante do golpe. */
-function quadroDeImpacto(g, W, H, R, ta, u, p) {
+function quadroDeImpacto(g, W, H, R, ta, u, p, amb) {
+  if (R.clipe) { g.save(); g.filter = `grayscale(1) contrast(7) invert(${p > 0.5 ? 1 : 0})`; g.translate(W / 2, H / 2); g.scale(u * 1.447, u * 1.447); g.translate(-375, -541.5); R.mundo(g, R.impacto); g.restore(); return; }
   const inv = p > 0.5; inteira = limpa(inteira, W, H); const z = inteira.getContext('2d');
-  z.translate(W / 2, H / 2); z.scale(u * 1.447, u * 1.447); z.translate(-375, -541.5); R.heroi(z, ta); z.setTransform(1, 0, 0, 1, 0, 0); z.globalCompositeOperation = 'source-in'; z.fillStyle = inv ? '#fff' : '#0b0508'; z.fillRect(0, 0, W, H);
+  z.translate(W / 2, H / 2); z.scale(u * 1.447, u * 1.447); z.translate(-375, -541.5); R.heroi ? R.heroi(z, ta) : R.ator(z, Math.min(ta, R.impacto), false, amb); z.setTransform(1, 0, 0, 1, 0, 0); z.globalCompositeOperation = 'source-in'; z.fillStyle = inv ? '#fff' : '#0b0508'; z.fillRect(0, 0, W, H);
   g.fillStyle = inv ? '#0b0508' : '#fff'; g.fillRect(0, 0, W, H);
   const r = sorteio(inv ? 5 : 4); g.save(); g.translate(W * 0.6, H * 0.6); g.fillStyle = inv ? '#7fe3ff' : '#d3202f';
   for (let i = 0; i < 64; i++) { g.save(); g.rotate(r() * TAU); const d = W * (0.3 + r() * 0.35); g.beginPath(); g.moveTo(d, 0); g.lineTo(H * 1.2, -W * 0.012 * (1 + r() * 2)); g.lineTo(H * 1.2, W * 0.012); g.fill(); g.restore(); } g.restore();

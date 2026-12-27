@@ -1,6 +1,6 @@
 # Platinário
 
-App Android que transforma cada platina de PlayStation em uma carta colecionável, com frente, verso e três animações. Exporta PNG e GIF.
+App Android que transforma cada platina de PlayStation em uma carta colecionável, com frente, verso, um filme de ação e outras três animações. Exporta PNG, GIF e vídeo MP4.
 
 - `src/main/assets/web`: cartas, animações, gerador de GIF, sincronização e telas. Também abre em um navegador comum, com cartas de exemplo.
 - `src/main/kotlin`: login na página da Sony, acesso à PlayStation, salvar e compartilhar.
@@ -16,10 +16,16 @@ A Sony não oferece API pública de troféus. O app usa os mesmos endereços do 
 - O tempo de jogo é o total até hoje, não até a platina, e só existe para PS4 e PS5.
 - "Dias até a platina" conta do primeiro troféu do jogo base até a platina. DLC fica de fora.
 
+## Filme de ação
+
+- Cada jogo recebe uma ação com personagens originais (`elenco.js`), pelo título ou pelo gênero que a Sony informa. A pessoa pode trocar em cada carta.
+- "Usar meu clipe ou print" (`clipe.js`) troca o desenho por uma gravação da própria pessoa. Só os quadros usados ficam guardados, no aparelho.
+- `preview/montar.sh` gera os filmes de exemplo em MP4 com o HyperFrames.
+
 ## Compilar
 
     ./gradlew :platinario:assembleDebug :platinario:testDebugUnitTest
 
 `debug.keystore` é uma chave de testes, sem valor de segurança, mantida aqui para que versões novas instalem por cima das antigas. Não use para publicar em loja.
 
-Usa [gifenc](https://github.com/mattdesl/gifenc) (MIT) e a fonte Saira (OFL).
+Usa [gifenc](https://github.com/mattdesl/gifenc) (MIT), [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) (MIT) e a fonte Saira (OFL).

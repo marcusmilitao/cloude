@@ -18,6 +18,8 @@ import android.view.View
 import android.view.WindowInsets
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -35,12 +37,14 @@ import java.security.MessageDigest
 import kotlin.concurrent.thread
 
 private const val CASA = "platinario.local"
+private const val ARQUIVO = 7
 
 class MainActivity : Activity() {
     private lateinit var psn: Psn
     private lateinit var raiz: FrameLayout
     private lateinit var web: WebView
     private var login: View? = null
+    private var escolha: ValueCallback<Array<Uri>>? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(estado: Bundle?) {
@@ -70,6 +74,14 @@ class MainActivity : Activity() {
             override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest) = if (r.url.host == CASA) atender(r.url) else null
             // A ponte só pode existir nas páginas do próprio app.
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = r.url.host != CASA
+        }
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(v: WebView, resposta: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
+                escolha?.onReceiveValue(null)
+                escolha = resposta
+                val i = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("video/*", "image/*"))
+                return try { @Suppress("DEPRECATION") startActivityForResult(i, ARQUIVO); true } catch (e: Exception) { escolha = null; false }
+            }
         }
         raiz.addView(web)
         setContentView(raiz)
@@ -220,13 +232,21 @@ class MainActivity : Activity() {
                 val v = ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, File(nome).name)
                     put(MediaStore.MediaColumns.MIME_TYPE, tipo)
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/Platinário")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, if (tipo.startsWith("video/")) "Movies/Platinário" else "Pictures/Platinário")
                 }
-                val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v) ?: throw IOException()
+                val uri = contentResolver.insert(if (tipo.startsWith("video/")) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v) ?: throw IOException()
                 try { contentResolver.openOutputStream(uri)!!.use { it.write(Base64.decode(base64, Base64.DEFAULT)) } } catch (e: Exception) { contentResolver.delete(uri, null, null); throw e }
             }
         }
         private fun tentar(f: () -> Unit) = try { f(); "ok" } catch (e: Exception) { "erro" }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(pedido: Int, resultado: Int, dados: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(pedido, resultado, dados)
+        if (pedido != ARQUIVO) return
+        escolha?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultado, dados))
+        escolha = null
     }
 
     @Deprecated("Deprecated in Java")

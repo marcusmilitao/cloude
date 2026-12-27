@@ -1,15 +1,15 @@
 import { GIFEncoder, quantize, nearestColorIndex } from './lib/gifenc.js';
 import { faces, tela } from './carta.js';
-import { quadro, MODOS } from './anim.js';
+import { pintar, duracao } from './epico.js';
 const respira = () => new Promise(r => setTimeout(r));
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v - 7.5) * 0.75);
-const FPS = 20, VAZIO = 255;
+const VAZIO = 255;
 
 /** Gera o GIF; `anda` recebe de 0 a 1 e `sinal` permite cancelar. */
 export async function gerarGif(c, modo, W, anda, sinal) {
   const H = Math.round(W * 4 / 3), F = await faces(c, Math.min(750, Math.round(W * 1.1)));
-  const t = tela(W, H), g = t.getContext('2d', { willReadFrequently: true }), n = Math.round(MODOS[modo].s * FPS);
-  const ler = i => { quadro(g, W, H, F, c, modo, i / n); return g.getImageData(0, 0, W, H).data; };
+  const t = tela(W, H), g = t.getContext('2d', { willReadFrequently: true }), FPS = modo === 'acao' ? 12.5 : 20, n = Math.round(duracao(c, modo) * FPS);
+  const ler = i => { pintar(g, W, H, F, c, modo, i / n); return g.getImageData(0, 0, W, H).data; };
   // Uma paleta única evita que as cores pisquem entre quadros.
   const amostras = [0.05, 0.3, 0.46, 0.6, 0.72, 0.8, 0.9, 0.97], passo = 5, por = Math.floor(W * H / passo), mix = new Uint8Array(amostras.length * por * 4);
   for (let a = 0; a < amostras.length; a++) {

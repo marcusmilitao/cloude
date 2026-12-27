@@ -134,4 +134,4 @@ export function quadro(g, W, H, F, c, modo, t) {
   g.restore();
 }
 /** Um instante bonito para quando a animação está parada. */
-export const repouso = { revelacao: 0.6, holo: 0.08, jornada: 0.97 };
+export const repouso = { acao: 0.985, revelacao: 0.6, holo: 0.08, jornada: 0.97 };

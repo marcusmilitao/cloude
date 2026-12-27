@@ -22,6 +22,7 @@ export function segundos(iso) {
 export const imagem = u => u ? '/img?u=' + encodeURIComponent(u.replace(/^http:/, 'https:')) : null;
 export const nivel = (taxa, raro) => ['ultra', 'muito', 'rara', 'comum'][raro ?? (taxa == null ? 3 : taxa <= 5 ? 0 : taxa <= 10 ? 1 : taxa <= 20 ? 2 : 3)];
 const familia = p => p.includes('PS5') ? 'ps5' : p.includes('PS4') ? 'ps4' : 'outro';
+const generos = j => [...(j?.concept?.genres || []), ...(j?.concept?.localizedGenres || []), ...(j?.genres || [])].map(g => typeof g === 'string' ? g : g?.name || g?.key || '').join(',');
 function arteDoJogo(j) {
   const l = [...(j.concept?.media?.images || []), ...(j.media?.images || [])];
   for (const tipo of ['GAMEHUB_COVER_ART', 'PORTRAIT_BANNER', 'FOUR_BY_THREE_BANNER', 'MASTER']) { const i = l.find(x => x.type === tipo); if (i) return i.url; }
@@ -38,7 +39,7 @@ export function montar(t, defs, ganhos, jogo) {
   return {
     id: t.npCommunicationId, versao: t.trophySetVersion, jogo: t.trophyTitleName.replace(/\s+(Trophies|Troféus)$/i, '').trim(),
     plataforma: t.trophyTitlePlatform.split(',').join(' / '), quando, inicio: Math.min(...trofeus.map(x => x.q).filter(Boolean)),
-    segundos: jogo ? segundos(jogo.playDuration) : 0, nivel: nivel(taxa, p.e.trophyRare),
+    segundos: jogo ? segundos(jogo.playDuration) : 0, nivel: nivel(taxa, p.e.trophyRare), genero: generos(jogo),
     arte: imagem((jogo && arteDoJogo(jogo)) || t.trophyTitleIconUrl), icone: imagem(p.d.trophyIconUrl),
     platina: { nome: p.d.trophyName || 'Platina', detalhe: p.d.trophyDetail || '', taxa }, trofeus,
   };
@@ -77,7 +78,7 @@ export async function sincronizar(guardadas, chegou) {
   let feitas = 0;
   for (const t of platinas) {
     const v = velhas.get(t.npCommunicationId), j = pares.get(t.npCommunicationId);
-    if (v && (v.versao === t.trophySetVersion || pausa)) cartas.push(j ? { ...v, segundos: segundos(j.playDuration) || v.segundos } : v);
+    if (v && (v.versao === t.trophySetVersion || pausa)) cartas.push(j ? { ...v, segundos: segundos(j.playDuration) || v.segundos, genero: generos(j) } : v);
     else if (!pausa) try {
       const q = `?npServiceName=${t.npServiceName}`, id = t.npCommunicationId;
       const [d, e] = await Promise.all([pedir(`trophy/v1/npCommunicationIds/${id}/trophyGroups/all/trophies${q}`), pedir(`trophy/v1/users/me/npCommunicationIds/${id}/trophyGroups/all/trophies${q}`)]);

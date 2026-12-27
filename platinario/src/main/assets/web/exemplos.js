@@ -16,5 +16,5 @@ export const exemplos = numerar(lista.map(([jogo, plataforma, cena, dia, dias, h
     trofeus.push({ n: i === 0 ? ini : i === n - 1 ? fim : i === Math.floor(n * 0.7) ? dificil : `Troféu ${i + 1}`, g: i > 0 && i % 11 === 0 ? 'gold' : i % 4 === 2 ? 'silver' : 'bronze', q, r: i === Math.floor(n * 0.7) ? +(taxa * 1.15).toFixed(1) : +(taxa * 1.4 + (1 - x) * 50 + 1).toFixed(1) });
   }
   trofeus.push({ n: nome, g: 'platinum', q: quando, r: taxa });
-  return { id: 'ex-' + cena, jogo, plataforma, cena, quando, inicio, segundos: h * 3600, nivel: nivel(taxa), platina: { nome, detalhe, taxa }, trofeus };
+  return { id: 'ex-' + cena, jogo, plataforma, cena, quando, inicio, segundos: h * 3600, nivel: nivel(taxa), genero: { abismo: 'PUZZLE', bosque: 'ADVENTURE', ruinas: 'SHOOTER' }[cena], platina: { nome, detalhe, taxa }, trofeus };
 }));

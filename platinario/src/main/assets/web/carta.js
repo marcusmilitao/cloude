@@ -1,6 +1,6 @@
 // Desenha a frente, o verso e a capa de uma carta em 750 x 1050 unidades.
 import { pintarCena, semente, sorteio } from './cenas.js';
-import { ACOES, pintarAcao } from './acao.js';
+import { NATIVAS, pintarAcao } from './elenco.js';
 export const CW = 750, CH = 1050;
 const T = 'Saira Extra Condensed, Arial Narrow, sans-serif', B = 'Saira, Arial, sans-serif';
 export const NIVEIS = {
@@ -84,7 +84,7 @@ function tema(arte, matiz) {
     peso[Math.floor(h * 4) % 24] += c * (0.4 + mx / 255);
   }
   const total = peso.reduce((a, b) => a + b, 0), m = peso.indexOf(Math.max(...peso)), h = matiz ?? (total ? m * 15 + 7 : 190), s = total ? 1 : 0.15;
-  return { fundo: `hsl(${h} ${45 * s}% 9%)`, meio: `hsl(${h} ${48 * s}% 19%)`, vivo: `hsl(${h} ${85 * s}% 68%)`, brilho: `hsl(${h} ${75 * s}% 42%)` };
+  return { h, fundo: `hsl(${h} ${45 * s}% 9%)`, meio: `hsl(${h} ${48 * s}% 19%)`, vivo: `hsl(${h} ${85 * s}% 68%)`, brilho: `hsl(${h} ${75 * s}% 42%)` };
 }
 function linhas(g, texto, larg, max) {
   const saida = []; let atual = '';
@@ -116,7 +116,8 @@ function moldura(g, metal) {
   g.fillStyle = f; g.beginPath(); g.roundRect(0, 0, CW, CH, 42); g.fill();
   g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 3; g.beginPath(); g.roundRect(21, 21, CW - 42, CH - 42, 26); g.stroke();
 }
-function cobrir(g, im, x, y, w, h) {
+function desfocar(arte) { const p = tela(66, 88), m = tela(264, 352), g = p.getContext('2d'), h = m.getContext('2d'); g.imageSmoothingQuality = h.imageSmoothingQuality = 'high'; cobrir(g, arte, 0, 0, 66, 88); h.drawImage(p, 0, 0, 264, 352); return m; }
+export function cobrir(g, im, x, y, w, h) {
   const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, k = Math.max(w / iw, h / ih);
   g.drawImage(im, (iw - w / k) / 2, (ih - h / k) * 0.3, w / k, h / k, x, y, w, h);
 }
@@ -129,9 +130,9 @@ export async function faces(c, larg) {
   if (memoria.has(chave)) { const v = memoria.get(chave); memoria.delete(chave); memoria.set(chave, v); return v; }
   await fontes;
   const [arteUrl, icone] = await Promise.all([c.arte ? carregar(c.arte) : null, c.icone ? carregar(c.icone) : null]);
-  const arte = arteUrl || (ACOES[c.cena] ? pintarAcao(c.cena) : pintarCena(c.cena, semente(c.jogo))), cor = tema(arte, arteUrl ? undefined : ACOES[c.cena]?.matiz), k = larg / CW;
+  const arte = arteUrl || (NATIVAS[c.cena] ? pintarAcao(c.cena) : pintarCena(c.cena, semente(c.jogo))), cor = tema(arte, arteUrl ? undefined : NATIVAS[c.cena]?.matiz), k = larg / CW;
   const nova = pinta => { const t = tela(CW * k, CH * k), g = t.getContext('2d'); g.scale(k, k); g.imageSmoothingQuality = 'high'; pinta(g); return t; };
-  const v = { cor, nivel: NIVEIS[c.nivel], frente: nova(g => frente(g, c, arte, icone, cor)), get vazada() { return this._v ||= nova(g => frente(g, c, arte, icone, cor, true)); }, verso: nova(g => verso(g, c, cor)), capa: nova(g => capa(g, c, cor)) };
+  const v = { arte, get borrada() { return this._b ||= desfocar(arte); }, cor, nivel: NIVEIS[c.nivel], frente: nova(g => frente(g, c, arte, icone, cor)), get vazada() { return this._v ||= nova(g => frente(g, c, arte, icone, cor, true)); }, verso: nova(g => verso(g, c, cor)), capa: nova(g => capa(g, c, cor)) };
   memoria.set(chave, v);
   if (memoria.size > 6) memoria.delete(memoria.keys().next().value);
   return v;
