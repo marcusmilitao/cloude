@@ -28,9 +28,11 @@ const srv = http.createServer((q, r) => { const p = q.url.split('?')[0]; if (p =
     const amostra = tela(900, 460), m = amostra.getContext('2d'); m.fillStyle = '#e9ecf2'; m.fillRect(0, 0, 900, 460);
     const icone = (x, y, s, raio) => { m.save(); m.beginPath(); m.roundRect(x, y, s, s, raio); m.clip(); const k = s * 108 / 72, o = (k - s) / 2; m.imageSmoothingQuality = 'high'; m.drawImage(fundo, x - o, y - o, k, k); m.drawImage(frente, x - o, y - o, k, k); m.restore(); };
     icone(40, 40, 380, 190); icone(470, 40, 200, 50); icone(700, 40, 96, 48); icone(700, 170, 64, 16);
-    return [fundo, frente, amostra].map(c => c.toDataURL().split(',')[1]);
+    const marca = tela(192, 192), q = marca.getContext('2d'); q.beginPath(); q.roundRect(0, 0, 192, 192, 44); q.clip(); q.imageSmoothingQuality = 'high'; for (const c of [fundo, frente]) q.drawImage(c, 72, 72, 288, 288, 0, 0, 192, 192);
+    return [fundo, frente, amostra, marca].map(c => c.toDataURL().split(',')[1]);
   });
   fs.mkdirSync(saida, { recursive: true }); ['ic_fundo.png', 'ic_cartas.png'].forEach((n, i) => fs.writeFileSync(path.join(saida, n), Buffer.from(d[i], 'base64')));
+  fs.writeFileSync(path.join(web, 'marca.png'), Buffer.from(d[3], 'base64'));
   if (process.argv[2]) fs.writeFileSync(process.argv[2], Buffer.from(d[2], 'base64'));
   await b.close(); srv.close();
 })();

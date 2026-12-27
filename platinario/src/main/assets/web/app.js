@@ -1,10 +1,11 @@
-import { faces, esquecer, data, pct, horas, tela, NIVEIS, CW, CH, faixaRaridade } from './carta.js';
+import { faces, esquecer, data, pct, horas, tela, NIVEIS, CW, CH, faixaRaridade, duracao as ate, CORES_TROFEU } from './carta.js';
 import { girar, MODOS, repouso } from './anim.js';
 import { pintar as pintarFilme, duracao } from './epico.js';
 import { ACOES, NOMES, acaoDe } from './elenco.js';
-import { gerarVideo, podeVideo } from './video.js';
+import { gerarVideo, gravarVideo, podeVideo } from './video.js';
 import { vestir, temCapa, trocar, enquadrar, guardarCapa, tirarCapa, esquecerCapas, lerCapas } from './capa.js';
 import { abrirArquivo, quadroEm, soltar, extrair, guardarClipe, lerClipe, apagarClipe, acaoDeClipe } from './clipe.js';
+import { criarVitrine } from './vitrine.js';
 import { criarEnquadre } from './enquadre.js';
 import { criarLivro } from './livro.js';
 import { gerarGif, gerarPng } from './gif.js';
@@ -55,16 +56,35 @@ async function buscar() {
 }
 window.aoEntrar = () => { avisar(''); buscar(); };
 
+/* Meus números: painel separado, que abre e fecha */
+const NUMEROS = 'platinario.numeros';
+let numerosAbertos = false; try { numerosAbertos = localStorage.getItem(NUMEROS) === '1'; } catch { /* começa fechado */ }
+function totais() {
+  const h = cartas.reduce((t, c) => t + (c.segundos || 0), 0), melhor = (f, l) => l.reduce((a, b) => !a || f(b) < f(a) ? b : a, null);
+  return { h, comTempo: cartas.filter(c => c.segundos), rara: melhor(c => c.platina.taxa, cartas.filter(c => c.platina.taxa != null)), longa: melhor(c => -c.segundos, cartas.filter(c => c.segundos)), rapida: melhor(c => c.quando - c.inicio, cartas.filter(c => c.inicio && c.quando > c.inicio)) };
+}
+function numeros() {
+  const t = totais(), n = v => v.toLocaleString('pt-BR'), sem = cartas.length - t.comTempo.length, ano = new Date(Math.max(...cartas.map(c => c.quando))).getFullYear();
+  const item = (valor, texto, carta) => { const e = el(carta ? 'button' : 'div'); e.append(el('b', valor), texto); if (carta) { e.append(el('em', carta.jogo)); e.onclick = () => abrir(carta); } return e; };
+  const tacas = el('div', null, 'tacas'); for (const [k, nome] of [['gold', 'de ouro'], ['silver', 'de prata'], ['bronze', 'de bronze']]) { const e = el('span'), b = el('strong', n(cartas.reduce((s, c) => s + c.trofeus.filter(x => x.g === k && x.q).length, 0))); b.style.setProperty('--cor', CORES_TROFEU[k]); e.append(b, ' ' + nome); tacas.append(e); } tacas.append('nos jogos platinados');
+  $('emResumo').textContent = platinas(cartas.length) + (t.h ? `, ${horas(t.h)}` : '');
+  $('resumo').replaceChildren(...[
+    item(n(cartas.length), cartas.length === 1 ? 'platina' : 'platinas'),
+    item(horas(t.h), 'nos jogos platinados' + (t.h && sem ? `, sem contar ${sem} ${sem === 1 ? 'jogo' : 'jogos'} sem tempo na Sony` : '')),
+    item(t.comTempo.length ? horas(t.h / t.comTempo.length) : '–', 'em média por platina'),
+    item(n(cartas.filter(c => new Date(c.quando).getFullYear() === ano).length), `em ${ano}`),
+    t.rara && item(pct(t.rara.platina.taxa), 'a mais rara', t.rara), t.longa && item(horas(t.longa.segundos), 'a mais longa', t.longa), t.rapida && item(ate(t.rapida), 'a mais rápida, do primeiro troféu à platina', t.rapida), tacas,
+  ].filter(Boolean));
+  $('resumo').hidden = !numerosAbertos; $('verNumeros').setAttribute('aria-expanded', numerosAbertos);
+}
+$('verNumeros').onclick = () => { numerosAbertos = !numerosAbertos; try { localStorage.setItem(NUMEROS, numerosAbertos ? '1' : '0'); } catch { /* vale só agora */ } numeros(); };
+
 /* Destaque */
 let heroiF = null, mira = 0, ang = 0;
 async function destaque() {
   const c = cartas[0]; if (!c) return;
   $('quando').textContent = 'Última platina, ' + data(c.quando);
   $('nome').textContent = c.jogo; $('detalhe').textContent = c.platina.detalhe;
-  const h = cartas.reduce((s, x) => s + (x.segundos || 0), 0), rara = cartas.filter(x => x.platina.taxa != null).sort((a, b) => a.platina.taxa - b.platina.taxa)[0];
-  $('resumo').replaceChildren(...[[cartas.length, cartas.length > 1 ? 'platinas' : 'platina'], [horas(h), 'nos jogos platinados'], [pct(rara?.platina.taxa), 'a mais rara']].map(([v, t]) => {
-    const d = document.createElement('div'), a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = t; b.textContent = v; d.append(a, b); return d;
-  }));
   const cv = $('heroi'), w = cv.clientWidth * dpr(); cv.width = w; cv.height = w / 0.8;
   heroiF = await faces(vestir(c), Math.round(w * 0.86)); pintaHeroi();
 }
@@ -153,7 +173,7 @@ $('capitulos').onchange = () => { capitulo = $('capitulos').value; lembrar(); al
 for (const b of $('chave').children) b.onclick = () => { if (visao === b.dataset.visao) return; visao = b.dataset.visao; lembrar(); album('indice'); };
 $('antes').onclick = () => livro.virar(-1); $('depois').onclick = () => livro.virar(1); $('indice').onclick = () => livro.ir(0);
 addEventListener('resize', () => { if (visao === 'album') livro.redimensionar(); });
-function pintar() { destaque(); album(); }
+function pintar() { destaque(); numeros(); album(); }
 function tudo() { conta(); pintar(); }
 
 /* Oficina: ver, animar e exportar */
@@ -201,7 +221,7 @@ function pintaVisor(t) {
 $('visor').onclick = () => { if (trabalho || ed) return; if (modo === 'carta' && lado !== 'ambos') { viraDe = lado === 'verso' ? 1 : 0; lado = viraDe ? 'frente' : 'verso'; viraEm = performance.now(); escolhas(); if (calmo.matches) pintaVisor(0); } else { inicio = performance.now(); tocando = true; } };
 function fechar() { if (ed) desistir(); trabalho?.abort(); pedido++; F = null; $('oficina').close(); }
 $('fechar').onclick = fechar; $('oficina').oncancel = e => { e.preventDefault(); if (ed) desistir(); else fechar(); };
-window.voltar = () => { if (!$('oficina').open) return false; if (ed) desistir(); else fechar(); return true; };
+window.voltar = () => { if (vitrine.aberta()) { vitrine.fechar(); return true; } if (!$('oficina').open) return false; if (ed) desistir(); else fechar(); return true; };
 $('cancelar').onclick = () => trabalho?.abort();
 $('acao').onchange = () => { const v = $('acao').value; atual = { ...atual, acao: v || undefined }; if (v) estilos[atual.id] = v; else delete estilos[atual.id]; try { localStorage.setItem(ESTILOS, JSON.stringify(estilos)); } catch { /* vale só agora */ } $('recado').textContent = ''; escolhas(); reiniciar(); };
 /* Enquadrar: a pessoa mexe direto na imagem e nada muda na carta até tocar em Pronto */
@@ -277,6 +297,15 @@ $('arquivoCapa').onchange = () => { if (lado !== 'frente') lado = 'frente'; esco
 $('enquadra').onclick = () => { const o = temCapa(atual.id); lado = 'frente'; editar({ x: o.x, y: o.y, zoom: o.zoom, ...(fonteCapa?.video ? { arquivo: fonteCapa, golpe: fonteCapa.golpe } : { fonte: o.foto }) }); };
 $('semCapa').onclick = () => { const id = atual.id; tirarCapa(id); soltar(fonteCapa); fonteCapa = null; $('recado').textContent = 'A imagem original voltou.'; escolhas(); repintar(); espalhar(id); };
 const base64 = b => new Promise((ok, nao) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = nao; r.readAsDataURL(b); });
+const pesoDe = b => (b.size / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' MB';
+/** Entrega o arquivo pronto ao celular ou ao navegador e devolve o recado. */
+async function entregar(b, nome, enviar) {
+  if (!nativo) { await baixar.save({ filename: nome, data: b }); return `Pronto (${pesoDe(b)}).`; }
+  const r = (enviar ? nativo.compartilhar : nativo.salvar).call(nativo, nome, b.type, await base64(b));
+  return r === 'ok' ? (enviar ? '' : `Salvo em ${b.type.startsWith('video/') ? 'Filmes' : 'Imagens'}/Platideck (${pesoDe(b)}).`) : 'O celular não conseguiu gravar o arquivo. Veja se há espaço livre.';
+}
+const vitrine = criarVitrine({ cartas: () => cartas, totais, entregar, temVideo: () => video, gravarVideo, aparelho: !!nativo, podeBaixar: () => !!nativo || !!baixar, metalDe: k => NIVEIS[k].metal, nivelAtual: () => nivelSel });
+$('exportarColecao').onclick = () => vitrine.abrir();
 async function exportar(enviar) {
   if (trabalho) return;
   const c = atual, meu = trabalho = new AbortController(); $('recado').textContent = ''; $('barra').value = 0; escolhas();
@@ -285,11 +314,7 @@ async function exportar(enviar) {
     const png = modo === 'carta', mp4 = filmado() && formato === 'mp4', ext = png ? 'png' : mp4 ? 'mp4' : 'gif', b = png ? await gerarPng(c, lado) : mp4 ? await gerarVideo(c, modo, p => { $('barra').value = p; }, meu.signal) : await gerarGif(c, modo, filmado() ? +formato.slice(3) : tam, p => { $('barra').value = p; }, meu.signal);
     if (meu.signal.aborted) throw new DOMException('', 'AbortError');
     const nome = `platina-${semAcento(c.jogo).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || c.n}-${png ? lado : modo === 'acao' ? c.clipe ? 'clipe' : acaoDe(c) : modo}.${ext}`;
-    const peso = (b.size / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' MB';
-    if (nativo) {
-      const r = (enviar ? nativo.compartilhar : nativo.salvar).call(nativo, nome, b.type, await base64(b));
-      texto = r === 'ok' ? (enviar ? '' : `Salvo em ${mp4 ? 'Filmes' : 'Imagens'}/Platideck (${peso}).`) : 'O celular não conseguiu gravar o arquivo. Veja se há espaço livre.';
-    } else { await baixar.save({ filename: nome, data: b }); texto = `Pronto (${peso}).`; }
+    texto = await entregar(b, nome, enviar);
   } catch (e) { texto = e.name === 'AbortError' ? 'Cancelado.' : nativo ? filmado() && formato === 'mp4' ? 'Não deu para gerar o vídeo neste celular. Tente o GIF leve.' : 'Não deu para gerar o arquivo. Tente o tamanho Leve.' : 'O arquivo não foi salvo.'; }
   finally { trabalho = null; $('recado').textContent = texto; escolhas(); if (F) reiniciar(); }
 }
@@ -302,7 +327,7 @@ function laco(agora) {
       pintaVisor(Math.max(0, p % 1));
       if (calmo.matches && p >= 1) { tocando = false; pintaVisor(modo === 'carta' ? 0 : repouso[modo]); }
     }
-  } else if (!calmo.matches && heroiF && scrollY < innerHeight) {
+  } else if (!calmo.matches && !vitrine.aberta() && heroiF && scrollY < innerHeight) {
     const alvo = mira || Math.sin(agora / 1600) * 0.16; ang += (alvo - ang) * 0.08; pintaHeroi();
   }
   requestAnimationFrame(laco);

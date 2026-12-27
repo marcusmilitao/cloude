@@ -12,6 +12,10 @@
   <h1>Platideck</h1>
   <nav id="conta"></nav>
 </header>
+<section id="numeros">
+  <button id="verNumeros" aria-expanded="false" aria-controls="resumo"><b>Meus números</b><span id="emResumo"></span><i aria-hidden="true"></i></button>
+  <div id="resumo" hidden></div>
+</section>
 <main>
   <p id="aviso" role="status" hidden></p>
   <section id="destaque">
@@ -20,7 +24,6 @@
       <p id="quando"></p>
       <h2 id="nome"></h2>
       <p id="detalhe"></p>
-      <dl id="resumo"></dl>
       <button class="cheio" id="abrir">Animar esta carta</button>
     </div>
   </section>
@@ -28,6 +31,7 @@
     <h2 id="titRaridade">Coleção por raridade</h2>
     <div id="proporcao" aria-hidden="true"></div>
     <div id="niveis" role="group" aria-labelledby="titRaridade"></div>
+    <button class="cheio" id="exportarColecao">Compartilhar coleção</button>
     <div id="visoes">
       <div id="chave" role="group" aria-label="Forma de ver"><button data-visao="lista">Lista</button><button data-visao="album">Álbum</button></div>
       <select id="capitulos" aria-label="Separar o álbum por"><option value="raridade">Por raridade</option><option value="ano">Por ano</option><option value="console">Por console</option><option value="tudo">Sem separar</option></select>
@@ -72,6 +76,24 @@
     <div id="acoes"><button class="cheio" id="enviar">Compartilhar</button><button id="salvar">Salvar</button></div>
     <div id="fazendo" hidden><progress id="barra" max="1" value="0"></progress><button id="cancelar">Cancelar</button></div>
     <p id="recado" role="status"></p>
+  </div>
+</dialog>
+<dialog id="vitrine" aria-labelledby="titVitrine">
+  <div class="cena"><canvas id="mostra"></canvas></div>
+  <div class="painel">
+    <div class="topo"><h2 id="titVitrine">Compartilhar coleção</h2><button id="fecharVitrine" class="fecha" aria-label="Fechar">✕</button></div>
+    <div id="opcoesVitrine">
+      <label class="campo">Quais cartas <select id="quais"></select></label>
+      <div id="quantasBloco"><span id="rotQuantas">Quantas</span><div class="abas tira" id="quantas" role="group" aria-labelledby="rotQuantas"></div></div>
+      <div id="escolha" hidden><input id="buscaEscolha" type="search" placeholder="Buscar jogo" aria-label="Buscar jogo para incluir"><p id="contaEscolha" role="status"></p><div id="listaEscolha"></div></div>
+      <label class="campo">Título <input id="tituloVitrine" type="text" maxlength="42" autocomplete="off"></label>
+      <div class="abas" id="formatoVitrine" role="group" aria-label="Tamanho"></div>
+      <div class="abas" id="tipoVitrine" role="group" aria-label="Tipo de arquivo"></div>
+      <label class="linha marca"><input id="comNumeros" type="checkbox" checked> Mostrar meus números</label>
+    </div>
+    <div id="acoesVitrine" class="acoes"><button class="cheio" id="enviarVitrine">Compartilhar</button><button id="salvarVitrine">Salvar</button></div>
+    <div id="fazendoVitrine" class="fazendo" hidden><progress id="barraVitrine" max="1" value="0"></progress><button id="cancelarVitrine">Cancelar</button></div>
+    <p id="recadoVitrine" class="recado" role="status"></p>
   </div>
 </dialog>
 <script type="module" src="app.js"></script>

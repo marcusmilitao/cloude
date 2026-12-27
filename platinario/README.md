@@ -28,6 +28,10 @@ O álbum mostra quantas platinas há em cada nível (Ultrarrara, Muito rara, Rar
 
 A mesma seleção pode ser vista em lista ou como livro (`livro.js`), com índice, capítulos por raridade, ano ou console e folhas que viram com o dedo, os botões ou as setas.
 
+## Números e vitrine
+
+"Meus números" é um painel que abre e fecha no topo. "Compartilhar coleção" (`vitrine.js`) monta uma imagem ou vídeo com as cartas escolhidas: as três primeiras em destaque, o resto em grade.
+
 ## Imagem própria
 
 "Trocar imagem da carta" (`capa.js`) põe uma foto, ou um quadro de vídeo, no lugar da arte oficial. Vale para a carta parada e as animações, com enquadramento feito direto na imagem (`enquadre.js`: um dedo move, dois aproximam), e fica só no aparelho.
@@ -49,3 +53,7 @@ A mesma seleção pode ser vista em lista ou como livro (`livro.js`), com índic
 `debug.keystore` é uma chave de testes, sem valor de segurança, mantida aqui para que versões novas instalem por cima das antigas. Não use para publicar em loja.
 
 Usa [gifenc](https://github.com/mattdesl/gifenc) (MIT), [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) (MIT) e a fonte Saira (OFL).
+
+## Vídeo de divulgação
+
+`preview/divulga/montar.sh PASTA` grava as telas reais do app com uma coleção fictícia e monta o vídeo vertical de 32 s.
