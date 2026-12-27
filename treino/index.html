@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <title>Meus treinos</title>
-<meta name="claude:search" content="App de acompanhamento de musculação com os treinos A, B e C na academia e os treinos D e E em casa, só com o peso do corpo. Cada exercício tem um boneco animado com o músculo destacado, passo a passo, respiração e erros comuns. A pessoa escolhe o treino do dia, marca séries, registra carga e repetições, cronometra séries e intervalos com aviso sonoro e consulta o histórico. Ficha de academia, diário de treino, workout tracker.">
+<meta name="claude:search" content="App de acompanhamento de musculação com os treinos A, B e C na academia e os treinos D, E e F em casa (o F é de preparo para o tênis), só com o peso do corpo. Cada exercício tem um boneco animado com o músculo destacado, passo a passo, respiração e erros comuns. A pessoa escolhe o treino do dia, marca séries, registra carga e repetições, cronometra séries e intervalos com aviso sonoro e consulta o histórico. Ficha de academia, diário de treino, workout tracker.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap">
 <style>
@@ -62,7 +62,7 @@ ol,ul{margin:0;padding-left:24px}li{padding:4px 0}li::marker{font-weight:700;col
 #t.end{background:var(--red)}#t.end button{background:#a32515}
 .sess{border-bottom:1px solid var(--line);padding:18px 0}.sess header{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sess h3{flex:1}
 .ev{display:grid;gap:4px;padding:10px 0}.ev .r{display:grid;grid-template-columns:56px 1fr 62px;gap:8px;align-items:center;font-size:15px}
-@media(min-width:760px){.pick{grid-template-columns:repeat(5,1fr)}.pick button{align-items:flex-start;padding:12px}.hero{grid-template-columns:1.15fr 1fr;gap:40px;padding-bottom:0}.hero>div:first-child{align-self:end}.hero .txt{position:relative;z-index:1;padding-bottom:44px}.list{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr 1fr;gap:48px}}
+@media(min-width:760px){.pick{grid-template-columns:repeat(3,1fr)}.pick button{align-items:flex-start;padding:12px}.hero{grid-template-columns:1.15fr 1fr;gap:40px;padding-bottom:0}.hero>div:first-child{align-self:end}.hero .txt{position:relative;z-index:1;padding-bottom:44px}.list{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr 1fr;gap:48px}}
 </style></head><body>
 <header class="w"><nav aria-label="Seções"><a href="#treino" id="n1">Treino</a><a href="#historico" id="n2">Histórico</a><span id="wt" hidden></span></nav></header>
 <main id="m"></main>
@@ -332,7 +332,52 @@ const ALL=[
  mus:'Quadríceps, na frente da coxa. Glúteos ajudam.',
  a:'Costas na parede, pés à frente',b:'Joelhos perto de 90 graus, segure 30 s',caps:['Escorregue as costas pela parede','Segure 30 segundos, respirando','Suba empurrando o chão','Costas na parede, pés à frente'],
  st:['Encoste as costas na parede e dê um passo à frente com os dois pés.','Escorregue até as coxas ficarem quase paralelas ao chão.','Deixe os joelhos acima dos tornozelos.','Segure 30 segundos respirando normalmente e suba.'],
- er:['Deixar os joelhos passarem muito dos pés.','Empurrar as coxas com as mãos.','Prender a respiração.'],obs:'Use tênis para não escorregar. Mais fácil: desça menos.',q:'cadeirinha isométrica na parede execução'}];
+ er:['Deixar os joelhos passarem muito dos pés.','Empurrar as coxas com as mãos.','Prender a respiração.'],obs:'Use tênis para não escorregar. Mais fácil: desça menos.',q:'cadeirinha isométrica na parede execução'},
+{id:'f1',g:'Coluna',n:'Giro das costas, em quatro apoios',f:'Mobilidade para o giro dos golpes',rx:'2 x 10 de cada lado',reps:[10,10],lado:1,eq:'Tapete ou toalha no chão',
+ mus:'Meio das costas. É daqui que sai boa parte do giro no forehand, no backhand e no saque.',
+ a:'Mão na nuca, cotovelo para baixo',b:'Cotovelo apontado para o teto',caps:['Abra o cotovelo para o teto, soltando o ar','Olhe para o cotovelo por 1 segundo','Volte devagar, puxando o ar','Mão na nuca, quadril parado'],
+ st:['Apoie as mãos embaixo dos ombros e os joelhos embaixo do quadril.','Coloque uma mão na nuca.','Leve o cotovelo para baixo, na direção do outro braço.','Gire o tronco e abra o cotovelo para o teto, acompanhando com o olhar.','Volte devagar. Termine e troque de lado.'],
+ er:['Girar o quadril junto.','Puxar o pescoço com a mão.','Fazer com tranco.'],obs:'Serve de aquecimento.',q:'rotação torácica quatro apoios mão na nuca execução'},
+{id:'f2',g:'Pernas rápidas',n:'Pulinho de preparação',f:'O split step, feito quando o adversário vai bater na bola',rx:'3 x 20 s',reps:[20,20,20],seg:20,mv:1,eq:'Tênis e chão que não escorregue',
+ mus:'Panturrilhas e coxas. Treina a reação antes de cada bola.',
+ a:'Pés próximos, corpo leve',b:'Pés afastados, joelhos dobrados',caps:['Dê um pulinho baixo e abra os pés','Caia macio, na ponta dos pés, joelhos dobrados','Junte os pés e repita','Pés próximos, mãos à frente do corpo'],
+ st:['Fique com as mãos à frente, como se segurasse a raquete.','Dê um pulinho baixo, de poucos centímetros.','Caia com os pés mais abertos que os ombros e os joelhos dobrados.','Volte e repita por 20 segundos.'],
+ er:['Pular alto demais.','Cair com o pé inteiro ou com as pernas esticadas.','Deixar os joelhos caírem para dentro.'],obs:'Mais fácil, ou se não quiser fazer barulho: abra e feche os pés sem sair do chão. Mais difícil: depois do pulinho, dê um passo rápido para um lado.',q:'split step tênis exercício'},
+{id:'f3',g:'Deslocamento',n:'Passos para o lado',f:'Deslocamento lateral, como no fundo da quadra',rx:'3 x 30 s',reps:[30,30,30],seg:30,mv:1,eq:'Tênis e uns 2 metros livres',
+ mus:'Lateral do quadril, glúteos e coxas.',
+ a:'Agachado, de um lado',b:'Agachado, do outro lado',caps:['Vá para o lado com passos curtos','Freie com o pé de fora','Volte para o outro lado','Joelhos dobrados, peito aberto'],
+ st:['Tire tapetes e móveis do caminho.','Dobre os joelhos e deixe as mãos à frente.','Dê passos curtos para o lado, sem cruzar os pés.','Freie com o pé de fora e volte.','Continue por 30 segundos.'],
+ er:['Cruzar ou bater um pé no outro.','Subir e descer o corpo. Fique sempre baixo.','Olhar para os pés.'],obs:'Mais fácil: vá andando. Mais difícil: toque o chão com a mão em cada ponta.',q:'deslocamento lateral tênis footwork exercício'},
+{id:'f4',g:'Pernas e glúteos',n:'Afundo para o lado',f:'Afundo lateral, para alcançar bolas abertas',rx:'3 x 8 de cada lado',reps:[8,8,8],alt:1,eq:'Só o chão',
+ mus:'Coxas, glúteos e a parte de dentro da coxa.',
+ a:'Em pé, pés próximos',b:'Uma perna dobrada, outra esticada',caps:['Dê um passo grande para o lado e desça','Um joelho dobrado, outra perna esticada','Empurre o chão e volte, soltando o ar','Em pé, mãos à frente do corpo'],
+ st:['Fique em pé, com as mãos à frente.','Dê um passo grande para o lado.','Dobre o joelho desse lado e leve o quadril para trás. A outra perna fica esticada.','Empurre o chão e volte ao início.','Repita para o outro lado.'],
+ er:['Deixar o joelho cair para dentro.','Tirar o calcanhar do chão.','Curvar as costas.'],obs:'Mais fácil: desça menos.',q:'afundo lateral peso do corpo execução'},
+{id:'f5',g:'Explosão',n:'Salto de um pé para o outro',f:'Também chamado de patinador',rx:'3 x 8 de cada lado',reps:[8,8,8],eq:'Tênis e chão que não escorregue',
+ mus:'Glúteos, coxas e panturrilhas. Treina impulso, freio e equilíbrio.',
+ a:'Apoio em um pé',b:'Apoio no outro pé',caps:['Salte para o lado, soltando o ar','Caia macio em um pé e equilibre','Salte de volta para o outro lado','Um pé no chão, joelho dobrado'],
+ st:['Fique em um pé só, com o joelho um pouco dobrado.','Salte para o lado e caia com o outro pé.','Dobre o joelho para amortecer e equilibre 1 segundo.','Salte de volta. A outra perna passa por trás, sem apoiar.'],
+ er:['Cair com o joelho esticado.','Deixar o joelho cair para dentro.','Saltar longe demais e perder o equilíbrio.'],obs:'Mais fácil, ou se o joelho ou o tornozelo incomodar: dê um passo largo, sem saltar.',q:'exercício patinador skater jump execução'},
+{id:'f6',g:'Panturrilha',n:'Subir na ponta de um pé',f:'Elevação de panturrilha em um pé',rx:'3 x 12 em cada perna',reps:[12,12,12],lado:1,eq:'Uma parede para apoiar a mão',
+ mus:'Panturrilha, muito exigida nas arrancadas do tênis.',
+ a:'Calcanhar no chão',b:'Na ponta do pé',caps:['Suba na ponta do pé, soltando o ar','Segure 1 segundo no alto','Desça em 3 segundos, puxando o ar','Um pé no chão, mão na parede'],
+ st:['Apoie as mãos na parede, só para equilibrar.','Tire um pé do chão.','Suba na ponta do outro pé, o mais alto que conseguir.','Segure 1 segundo e desça em 3 segundos.','Termine e troque de perna.'],
+ er:['Descer rápido.','Dobrar o joelho para ajudar.','Virar o tornozelo para fora.'],obs:'Mais fácil: use os dois pés. Se sentir dor aguda na panturrilha, pare.',q:'elevação de panturrilha unilateral em pé execução'},
+{id:'f7',g:'Core',n:'Giro do tronco, sentado',f:'Também chamado de giro russo',rx:'3 x 10 de cada lado',reps:[10,10,10],eq:'Tapete ou toalha no chão',
+ mus:'Oblíquos, na lateral da barriga, que dão potência aos golpes.',
+ a:'Mãos ao lado de um quadril',b:'Mãos ao lado do outro quadril',caps:['Gire o tronco para o outro lado, soltando o ar','Mãos perto do quadril','Gire de volta, devagar','Tronco inclinado, calcanhares no chão'],
+ st:['Sente no chão com os joelhos dobrados e os calcanhares apoiados.','Incline o tronco para trás, com as costas retas.','Junte as mãos à frente do peito.','Gire o tronco e leve as mãos para um lado do quadril.','Gire para o outro lado. Os ombros giram junto com as mãos.'],
+ er:['Mexer só os braços.','Curvar as costas.','Girar com tranco.'],obs:'Mais fácil: incline menos. Mais difícil: tire os calcanhares do chão.',q:'giro russo sem peso execução'},
+{id:'f8',g:'Ombros',n:'Braços em Y, de barriga para baixo',f:'Fortalece a parte de trás do ombro',rx:'3 x 12',reps:[12,12,12],eq:'Tapete ou toalha no chão',
+ mus:'Parte de trás dos ombros e músculos das escápulas, que ajudam a frear o braço depois do saque.',
+ a:'Braços no chão, abertos em Y',b:'Braços altos, polegares para o teto',caps:['Suba os braços, soltando o ar','Aproxime as escápulas por 2 segundos','Desça devagar, puxando o ar','Testa perto do chão, braços em Y'],
+ st:['Deite de barriga para baixo, com a testa perto do chão.','Estique os braços à frente, abertos em Y, com os polegares para o teto.','Suba os braços, aproximando as escápulas.','Segure 2 segundos e desça devagar.'],
+ er:['Encolher os ombros em direção às orelhas.','Levantar o peito do chão.','Dobrar os cotovelos.'],obs:'Parece leve, mas cansa. Se o ombro doer, suba menos.',q:'prone Y raise ombro escápula execução'},
+{id:'f9',g:'Golpes',n:'Sombra do forehand e do backhand',f:'Movimento do golpe, sem bola',rx:'3 x 10 de cada golpe',reps:[10,10,10],alt:1,eq:'Espaço livre. A raquete é opcional',
+ mus:'Pernas, tronco e ombro trabalhando juntos.',
+ a:'Tronco girado, braço preparado',b:'Golpe terminado no alto',caps:['Gire o quadril e o tronco, depois o braço','Termine o golpe no alto, do outro lado','Volte à posição e troque de golpe','Joelhos dobrados, tronco girado'],
+ st:['Confira se há espaço em volta, principalmente com a raquete na mão.','Dobre os joelhos, gire os ombros e leve o braço para trás.','Comece pelas pernas e pelo quadril. O braço vem por último.','Termine o movimento no alto, do outro lado do corpo.','Alterne forehand e backhand, devagar.'],
+ er:['Bater só com o braço.','Ficar com as pernas esticadas.','Fazer com força total. O objetivo é o movimento certo.'],obs:'O desenho mostra uma pessoa destra. Se você joga com a mão esquerda, inverta os lados. Mais difícil: faça o pulinho de preparação antes de cada golpe.',q:'shadow swing tênis forehand backhand treino em casa'}];
 ALL.push({...ALL.find(e=>e.id=='c2'),id:'a1'});
 ALL.sort((x,y)=>x.id[0]<y.id[0]?-1:x.id[0]>y.id[0]?1:x.id.slice(1)-y.id.slice(1));
 // músculo principal, descanso sugerido entre séries e antes do próximo exercício (segundos)
@@ -340,9 +385,10 @@ const INF={a1:['Iliopsoas e reto femoral (frente do quadril e da coxa)',30,30],a
 b1:['Rotadores da coluna (meio das costas) e peito',0,30],b2:['Ombros e tríceps',0,30],b3:['Ombros e músculos das escápulas',0,30],b4:['Oblíquos (lateral da barriga)',45,60],b5:['Peitoral, parte de cima',90,120],b6:['Peitoral',60,90],b7:['Meio das costas e grande dorsal',90,90],b8:['Grande dorsal (lateral das costas)',90,90],b9:['Ombros e trapézio',60,90],b10:['Deltoide lateral (lado do ombro)',60,90],b11:['Tríceps (parte de trás do braço)',60,90],b12:['Bíceps (frente do braço)',60,90],
 c1:['Grande dorsal (lateral das costas)',0,30],c2:['Iliopsoas e reto femoral (frente do quadril e da coxa)',30,30],c3:['Subescapular (dentro do ombro)',45,60],c4:['Reto abdominal',45,60],c5:['Grande dorsal (lateral das costas)',90,90],c6:['Meio das costas e grande dorsal',90,90],c7:['Deltoides (ombros)',90,90],c8:['Bíceps (frente do braço)',60,90],c9:['Bíceps e braquial (frente do braço)',60,90],
 d1:['Lombar, glúteos e abdômen',30,30],d2:['Abdômen profundo',45,45],d3:['Abdômen',45,45],d4:['Oblíquos (lateral da barriga)',30,45],d5:['Glúteos',45,60],d6:['Abdômen, parte de baixo',45,60],d7:['Peitoral e tríceps',60,60],d8:['Quadríceps (frente da coxa) e glúteos',45,60],d9:['Abdômen',45,60],
-e1:['Coluna e abdômen',0,30],e2:['Abdômen, parte de cima',45,45],e3:['Oblíquos (lateral da barriga)',45,60],e4:['Abdômen e oblíquos',45,45],e5:['Lombar e glúteos',45,45],e6:['Abdômen',45,60],e7:['Quadríceps (frente da coxa) e glúteos',60,60],e8:['Ombros e tríceps',60,60],e9:['Quadríceps (frente da coxa)',45,60]};
+e1:['Coluna e abdômen',0,30],e2:['Abdômen, parte de cima',45,45],e3:['Oblíquos (lateral da barriga)',45,60],e4:['Abdômen e oblíquos',45,45],e5:['Lombar e glúteos',45,45],e6:['Abdômen',45,60],e7:['Quadríceps (frente da coxa) e glúteos',60,60],e8:['Ombros e tríceps',60,60],e9:['Quadríceps (frente da coxa)',45,60],
+f1:['Meio das costas',30,30],f2:['Panturrilhas e coxas',40,60],f3:['Quadril, glúteos e coxas',45,60],f4:['Coxas e glúteos',45,60],f5:['Glúteos e coxas',60,60],f6:['Panturrilha',45,45],f7:['Oblíquos (lateral da barriga)',45,45],f8:['Ombros e escápulas',45,45],f9:['Tronco, pernas e ombro',45,60]};
 for(const e of ALL)[e.mp,e.ds,e.de]=INF[e.id];
-const WK={A:'Pernas, glúteos e abdômen',B:'Peito, costas, ombros, tríceps e bíceps',C:'Costas, ombros, bíceps e abdômen',D:'Abdômen e core em casa, sem aparelhos',E:'Corpo todo e core em casa, sem aparelhos'};
+const WK={A:'Pernas, glúteos e abdômen',B:'Peito, costas, ombros, tríceps e bíceps',C:'Costas, ombros, bíceps e abdômen',D:'Abdômen e core em casa, sem aparelhos',E:'Corpo todo e core em casa, sem aparelhos',F:'Preparo para o tênis em casa, sem aparelhos'};
 let wk='A',EX=[];const setWk=l=>{wk=l;EX=ALL.filter(e=>e.id[0]==l.toLowerCase())};
 
 
@@ -478,12 +524,33 @@ e8(t){const a=[100,264],h=P([160,150],[176,163],t),s=P([210,207],[226,221],t),n=
  return[mat(70,240)+arm([s[0]+4,s[1]],[w[0]+8,w[1]],-1,1)+leg([h[0]+4,h[1]],[a[0]+5,a[1]],-1,1,[8,11])+leg(h,a,-1,0,[8,11])+torso(n,h)+head(n,c,1,80)+arm(s,w,-1)+M([[s[0]-2,s[1]-2],P(s,e,.36)],12),c,s]},
 e9(t){const h=P([134,160],[134,208],t),a=[200,274],n=[h[0]-2,h[1]-91],s=P(n,h,.17),kn=ik(h,a,66,64,-1),w=[P(h,kn,.62)[0],P(h,kn,.62)[1]-14];
  return[R(94,-30,18,F+30,MT)+arm([s[0]+5,s[1]],[w[0]+6,w[1]],1,1)+leg([h[0]+4,h[1]],[212,274],-1,1)+leg(h,a,-1)+M([P(h,kn,.3),P(h,kn,.85)],12)+torso(n,h)+head(n,[n[0]+5,n[1]-27])+arm(s,w,1),h,P(h,kn,.6)]}});
+Object.assign(LB,{f1:['Meio das costas',40,134],f2:['Panturrilhas',10,170],f3:['Quadril',4,20],f4:['Coxa',8,60],f5:['Coxa',8,60],f6:['Panturrilha',36,150],f7:['Oblíquos',10,190],f8:['Ombros e escápulas',90,170],f9:['Tronco',14,214]});
+// de frente, com pernas livres: x,y deslocam o tronco; ar e al são os tornozelos
+const fr=(x,y,ar,al,arms,mus='')=>{const hr=[214+x,152+y],hl=[186+x,152+y],kr=ik(hr,ar,60,62,-1),kl=ik(hl,al,60,62,1),lg=(h,k,a,d)=>L([h,k,a],17,SK)+L([h,P(h,k,.73)],27,PT)+L([[a[0]+2*d,a[1]+3],[a[0]+9*d,a[1]+5]],15,SHO);
+ return{kr,kl,hr,hl,svg:lg(hr,kr,ar,1)+lg(hl,kl,al,-1)+`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">${shirt(68,146)+L([[186,150],[214,150]],22,PT)+face(26)}</g>`+(typeof mus=='function'?mus(kr,kl,hr,hl):mus)+arms}};
+const rdy=(x,y)=>farm(p=>p,[232+x,72+y],[250+x,113+y],[212+x,112+y],0)+farm(p=>p,[168+x,72+y],[150+x,113+y],[188+x,112+y],0);
+const rkt=(w,g)=>{const c=po(w,44,g);return L([w,po(w,26,g)],5,MT)+`<ellipse cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" rx="20" ry="15" transform="rotate(${g.toFixed(1)} ${c[0].toFixed(1)} ${c[1].toFixed(1)})" fill="#ffffff66" stroke="#35589a" stroke-width="4"/>`};
+Object.assign(D,{
+f1(t){const h=[153,206],n=[244,184],s=[229,187],c=P([270,182],[268,168],t),w=[c[0]-10,c[1]-10],e=P([240,232],[214,140],t);
+ return[mat(70,210)+arm([s[0]+4,s[1]],[237,276],1,1)+leg([h[0]+4,h[1]],[93,272],-1,1,[-14,5],[157,272])+leg(h,[89,272],-1,0,[-14,5],[153,272])+torso(n,h)+M([[186,186],[214,179]],10)+head(n,c,1,60-60*t)+arm(s,w,1,0,e),e,[200,183]]},
+f2(t){const j=26*Math.sin(Math.PI*t),y=4+28*t-j,ar=[218+38*t,272-j],al=[182-38*t,272-j],f=fr(0,y,ar,al,rdy(0,y),(k,l)=>M([P(k,ar,.2),P(k,ar,.6)],10)+M([P(l,al,.2),P(l,al,.6)],10));return[f.svg,ar,P(f.kl,al,.4)]},
+f3(t){const x=-66+132*t,w=48-24*Math.abs(Math.sin(2*Math.PI*t)),f=fr(x,32,[214+x+w-6,272],[186+x-w+6,272],rdy(x,32),(k,l,a,b)=>M([P(a,k,.1),P(a,k,.6)],12)+M([P(b,l,.1),P(b,l,.6)],12));return[f.svg,[200+x,226],P(f.hl,f.kl,.35)]},
+f4(t,k){const x=-50+94*t,y=2+42*t,ar=[171+121*t,272-14*Math.sin(Math.PI*t)],f=fr(x,y,ar,[129,272],rdy(x,y),(k,l,a)=>M([P(a,k,.1),P(a,k,.75)],12)),m=P(f.hr,f.kr,.4);return k?[`<g transform="translate(400 0) scale(-1 1)">${f.svg}</g>`,mir(ar),mir(m)]:[f.svg,ar,m]},
+f5(t){const x=-62+124*t,j=34*Math.sin(Math.PI*t),y=26-j,ar=[P([186,250],[276,272],t)[0],P([186,250],[276,272],t)[1]-j*.8],al=[P([124,272],[214,250],t)[0],P([124,272],[214,250],t)[1]-j*.8],f=fr(x,y,ar,al,rdy(x,y),(k,l,a,b)=>t<.5?M([P(b,l,.1),P(b,l,.75)],12):M([P(a,k,.1),P(a,k,.75)],12));return[f.svg,[200+x,200-j],t<.5?P(f.hl,f.kl,.4):P(f.hr,f.kr,.4)]},
+f6(t){const a=P([192,270],[198,250],t),h=[192,a[1]-128],n=[192,h[1]-92],s=[192,n[1]+16],ft=[211-a[0],274-a[1]],k=ik(h,a,66,64,-1),c=u=>{const p=P(k,a,u);return[p[0]-4,p[1]]};
+ return[R(284,-60,18,F+60,MT)+arm([198,s[1]],[281,s[1]+18],1,1)+leg([196,h[1]],[138,h[1]+92],-1,1,[-8,14])+leg(h,a,-1,0,ft)+M([c(.12),c(.5)],12)+torso(n,h)+head(n,[198,n[1]-26])+arm(s,[279,s[1]+10],1),a,c(.3)]},
+f7(t){const h=[176,264],n=[136,182],s=[143,196],q=u=>{const a=P([196,250],[238,176],u),b=P([238,176],[222,238],u);return P(a,b,u)},w=q(t),nr=arm(s,w,t<.5?1:1),fa=arm([s[0]+6,s[1]],[w[0]+4,w[1]-3],1,1),lg=leg(h,[284,272],-1);
+ return[mat(80,250)+fa+leg([h[0]+4,h[1]],[294,272],-1,1)+(t>.55?nr:'')+torso(n,h)+lg+M([[156,218],[166,240]],12)+head(n,[131,155],1,-8+16*t)+(t>.55?'':nr),w,[161,229]]},
+f8(t){const h=[192,262],n=[283,262],s=[268,259],w=po(s,92,5-29*t),c=[310,260-3*t];
+ return[mat(50,330)+arm([s[0]+4,s[1]],po([s[0]+4,s[1]],92,3-27*t),1,1)+leg([h[0]+3,h[1]],[66,268],1,1,[-16,2])+leg(h,[63,267],1,0,[-16,2])+torso(n,h)+M([[244,250],[266,250]],11)+head(n,c,1,75)+arm(s,w,1),w,[254,250]]},
+f9(t,k){const u=t,B=(a,c,b)=>P(P(a,c,u),P(c,b,u),u),x=k?-10+20*t:10-20*t,y=24,w=k?B([112,150],[200,170],[286,52]):B([304,134],[214,176],[146,62]),g=k?165-195*t:15+195*t,s=[232+x,72+y],s2=[168+x,72+y],w2=k?P([w[0]+4,w[1]+4],[150,150],t):P([250,120],[150,100],t),f=fr(x,y,[254,272],[146,272],'',`<g transform="translate(${x} ${y})">${M([[180,128],[200,100],[218,82]],11)}</g>`);
+ return[`<g transform="translate(400 0) scale(-1 1)">`+f.svg+farm(id_,s2,ik(s2,w2,48,46,k?1:1),w2,0)+rkt(w,g)+farm(id_,s,ik(s,w,48,46,-1),w,0)+'</g>',mir(w),mir([186+x,120+y])]}});
 const fig=(id,t,k=0,full=1)=>{const[s,,m]=D[id](t,k);let x='';
  if(full&&full<3){const pts=[...Array(13)].map((_,i)=>D[id](i/12,k)[1]),a=pts[11],b=pts[12],g=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;
   x=L(pts,3.5,'#fff','stroke-dasharray="1 8"')+L([po(b,11,g+145),b,po(b,11,g-145)],4,'#fff')}
  if(full==2){const[l,X,Y]=LB[id],w=l.length*8+22;x+=L([m,[X+w/2,Y]],2,'#10211f')+O(m,4,'#fff','stroke="#10211f" stroke-width="2"')+R(X,Y-13,w,26,'#10211f',5)+`<text x="${X+w/2}" y="${Y+5}" text-anchor="middle" font-size="15" font-weight="600" fill="#fff">${l}</text>`}
  return`<rect ${id=='b1'?'display="none" ':''}x="-1200" y="${F}" width="2800" height="20" fill="var(--floor)"/>${s}${x}`};
-const vb=(e,f)=>/^(a10|b2|b3)$/.test(e.id)?'-20 -40 440 344':f&&/^(c1|c4|a2|a4|b4|d[1-79]|e[1-68])$/.test(e.id)?'0 114 400 190':'0 -8 400 312';
+const vb=(e,f)=>/^(a10|b2|b3|f6)$/.test(e.id)?'-20 -40 440 344':f&&/^(c1|c4|a2|a4|b4|d[1-79]|e[1-68]|f[178])$/.test(e.id)?'0 114 400 190':'0 -8 400 312';
 const svg=(e,t,k,f)=>{k=k||S.vr?.[e.id]||0;return`<svg viewBox="${vb(e,f)}" role="img" aria-label="${e.n}: ${t?e.b:e.a}">${fig(e.id,t,k,f)}</svg>`;};
 
 // ---------- Dados ----------
@@ -493,11 +560,11 @@ let S={items:{},rest:60};try{S=Object.assign(S,JSON.parse(localStorage.getItem(K
 const day=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const local=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 let push=()=>{},over=null;
-const sess=()=>Object.entries(S.items).filter(([k,v])=>/^[A-E]-\d/.test(k)&&!v.del&&Object.values(v.ex||{}).some(a=>a.some(x=>x.ok))).sort((a,b)=>b[0].slice(2).localeCompare(a[0].slice(2))||b[1].u-a[1].u);
+const sess=()=>Object.entries(S.items).filter(([k,v])=>/^[A-F]-\d/.test(k)&&!v.del&&Object.values(v.ex||{}).some(a=>a.some(x=>x.ok))).sort((a,b)=>b[0].slice(2).localeCompare(a[0].slice(2))||b[1].u-a[1].u);
 const cur=()=>{if(over)return over;const t=wk+'-'+day(),y=new Date();y.setDate(y.getDate()-1);const p=wk+'-'+day(y),v=S.items[p];return !S.items[t]&&v&&!v.del&&!v.fim&&Date.now()-v.u<144e5?p:t};
 const save=(id,v)=>{v.u=Date.now();S.items[id]=v;local();push(id)};
 const last=(e)=>sess().find(([k,v])=>k.slice(2)<cur().slice(2)&&v.ex[e.id]?.some(x=>x.ok))?.[1].ex[e.id];
-const lastKg=(e,i)=>{for(const k of Object.keys(S.items).filter(k=>/^[A-E]-/.test(k)&&k.slice(2)<cur().slice(2)).sort((a,b)=>b.slice(2)<a.slice(2)?-1:1)){const v=S.items[k],x=v.del?null:v.ex?.[e.id]?.[i]?.kg;if(x!=null)return x}return null};
+const lastKg=(e,i)=>{for(const k of Object.keys(S.items).filter(k=>/^[A-F]-/.test(k)&&k.slice(2)<cur().slice(2)).sort((a,b)=>b.slice(2)<a.slice(2)?-1:1)){const v=S.items[k],x=v.del?null:v.ex?.[e.id]?.[i]?.kg;if(x!=null)return x}return null};
 const rows=e=>{const v=S.items[cur()];if(v&&!v.del&&v.ex[e.id])return v.ex[e.id];return e.reps.map((r,i)=>({kg:lastKg(e,i)??e.kg?.[i]??null,r,ok:false}))};
 const setRow=(e,i,p)=>{const id=cur(),v=S.items[id]&&!S.items[id].del?structuredClone(S.items[id]):{ex:{}};const a=structuredClone(rows(e));Object.assign(a[i],p);v.ex[e.id]=a;save(id,v)};
 // tempos: cada série pode ter s (início) e e (término), em ms
