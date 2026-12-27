@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Platinário</title>
+<meta name="claude:search" content="Álbum de cartas colecionáveis das platinas de PlayStation. Cada jogo platinado vira uma carta com raridade, tempo de jogo e a história dos troféus; dá para virar a carta, ver três animações e exportar em imagem ou GIF. Visual de fichário de cartas brilhantes sobre verde-petróleo. Também: coleção de troféus, trophy cards.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header>
+  <h1>Platinário</h1>
+  <nav id="conta"></nav>
+</header>
+<main>
+  <p id="aviso" role="status" hidden></p>
+  <section id="destaque">
+    <button id="palco" aria-label="Abrir a carta em destaque"><canvas id="heroi"></canvas></button>
+    <div>
+      <p id="quando"></p>
+      <h2 id="nome"></h2>
+      <p id="detalhe"></p>
+      <dl id="resumo"></dl>
+      <button class="cheio" id="abrir">Animar esta carta</button>
+    </div>
+  </section>
+  <section id="album">
+    <div id="filtros">
+      <input id="busca" type="search" placeholder="Buscar jogo" aria-label="Buscar jogo">
+      <select id="ordem" aria-label="Ordenar">
+        <option value="recentes">Mais recentes</option><option value="raras">Mais raras</option><option value="horas">Mais horas</option><option value="rapidas">Mais rápidas</option><option value="nome">Nome</option>
+      </select>
+    </div>
+    <div id="grade"></div>
+    <p id="nada" hidden>Nenhuma carta com esse nome.</p>
+  </section>
+</main>
+<dialog id="oficina" aria-labelledby="tit">
+  <div id="cena"><canvas id="visor"></canvas></div>
+  <div id="painel">
+    <div class="topo"><h2 id="tit"></h2><button id="fechar" aria-label="Fechar">✕</button></div>
+    <div class="abas" id="modos" role="group" aria-label="Formato"></div>
+    <div class="abas menor" id="opcoes" role="group" aria-label="Opções"></div>
+    <p id="dica"></p>
+    <div id="acoes"><button class="cheio" id="enviar">Compartilhar</button><button id="salvar">Salvar</button></div>
+    <div id="fazendo" hidden><progress id="barra" max="1" value="0"></progress><button id="cancelar">Cancelar</button></div>
+    <p id="recado" role="status"></p>
+  </div>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
