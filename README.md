@@ -27,6 +27,6 @@ Com JDK 17+ e o Android SDK 35:
 
 O APK sai em `app/build/outputs/apk/debug/`. `core` contém a detecção, os exercícios e a partida, sem dependência do Android; `app` contém telas, sensores, som e banco de dados.
 
-## Treinos A, B e C
+## Treinos A, B, C e D
 
-`treino/index.html` é um app web separado, em um único arquivo: ficha de musculação com exercícios animados, registro de cargas, tempo de cada série e do intervalo com aviso sonoro, e histórico. Basta abrir no navegador. No navegador, os registros ficam no aparelho.
+`treino/index.html` é um app web separado, em um único arquivo: ficha de musculação com exercícios animados, registro de cargas, tempo de cada série e do intervalo com aviso sonoro, e histórico. O treino D é para casa, sem aparelhos. Basta abrir no navegador. No navegador, os registros ficam no aparelho.

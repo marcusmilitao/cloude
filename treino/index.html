@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <title>Meus treinos</title>
-<meta name="claude:search" content="App de acompanhamento de musculação com os treinos A, B e C. Cada exercício tem um boneco animado com o músculo destacado, passo a passo, respiração e erros comuns. A pessoa escolhe o treino do dia, marca séries, registra carga e repetições, cronometra séries e intervalos com aviso sonoro e consulta o histórico. Ficha de academia, diário de treino, workout tracker.">
+<meta name="claude:search" content="App de acompanhamento de musculação com os treinos A, B e C na academia e o treino D em casa, só com o peso do corpo. Cada exercício tem um boneco animado com o músculo destacado, passo a passo, respiração e erros comuns. A pessoa escolhe o treino do dia, marca séries, registra carga e repetições, cronometra séries e intervalos com aviso sonoro e consulta o histórico. Ficha de academia, diário de treino, workout tracker.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap">
 <style>
@@ -45,7 +45,7 @@ textarea{width:100%;min-height:84px;border:1px solid var(--line);border-radius:8
 .cg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:10px 0 14px;max-width:460px}.cg span{text-align:center;font-size:14px;color:var(--mut)}.cg button{display:grid;align-content:center;justify-items:center;gap:0;padding:0;min-height:48px;min-width:0;line-height:1.15;background:none;font-weight:400;font-variant-numeric:tabular-nums}.cg button b{font-size:15px;min-height:17px}.cg .in{background:var(--soft)}.cg .tr{background:var(--ink);color:var(--bg)}.cg .tr.in{background:var(--red);color:#fff}.cg .td{box-shadow:inset 0 0 0 2px var(--ink)}
 .dr{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;max-width:460px}.dr label{display:grid;gap:4px;font-size:14px;color:var(--mut);min-width:0}.dr input{min-width:0;width:100%;text-align:left;padding:0 8px;font-size:16px}
 .dn{margin-top:12px;max-width:640px}.dn summary{cursor:pointer;font-weight:700;background:var(--soft);border-radius:8px;padding:12px 14px}.dn ul{list-style:none;margin:0;padding:0}.dn li{display:grid;grid-template-columns:24px 1fr;gap:8px;margin:0;padding:9px 14px;border-bottom:1px solid var(--line)}.dn small{display:block;font-size:14px;color:var(--mut)}
-.cc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;max-width:640px}.cc div{background:var(--soft);border-radius:8px;padding:10px 14px;display:grid}.cc b{font:700 32px/1 "Barlow Condensed",sans-serif}.cc span{font-size:14px;color:var(--mut)}
+.cc{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;max-width:640px}.cc div{background:var(--soft);border-radius:8px;padding:10px;display:grid}.cc b{font:700 32px/1 "Barlow Condensed",sans-serif}.cc span{font-size:14px;color:var(--mut)}
 .fl{display:grid;gap:8px;max-width:640px}.fl>div{display:grid;grid-template-columns:32px 1fr;gap:12px;align-items:center;background:var(--soft);border-radius:8px;padding:10px 14px;min-height:62px}.fl>div>b{font:700 32px/1 "Barlow Condensed",sans-serif}.fl dl{margin:0;display:grid;grid-template-columns:1fr 1fr auto;gap:8px}.fl dt{font-size:14px;color:var(--mut)}.fl dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
 .wh{margin-top:18px;font-size:24px}.ev{padding:10px 0 14px}.lg{list-style:none;padding:0;margin:8px 0;display:grid;gap:8px}.lg li{display:grid;grid-template-columns:92px 1fr;gap:10px;margin:0}.lg b{font-variant-numeric:tabular-nums}
 .tmp{grid-column:2/-1;font-size:14px;color:var(--mut);line-height:1.3}
@@ -62,7 +62,7 @@ ol,ul{margin:0;padding-left:24px}li{padding:4px 0}li::marker{font-weight:700;col
 #t.end{background:var(--red)}#t.end button{background:#a32515}
 .sess{border-bottom:1px solid var(--line);padding:18px 0}.sess header{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.sess h3{flex:1}
 .ev{display:grid;gap:4px;padding:10px 0}.ev .r{display:grid;grid-template-columns:56px 1fr 62px;gap:8px;align-items:center;font-size:15px}
-@media(min-width:760px){.pick{grid-template-columns:repeat(3,1fr)}.hero{grid-template-columns:1.15fr 1fr;gap:40px;padding-bottom:0}.hero>div:first-child{align-self:end}.hero .txt{position:relative;z-index:1;padding-bottom:44px}.list{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr 1fr;gap:48px}}
+@media(min-width:760px){.pick{grid-template-columns:repeat(4,1fr)}.hero{grid-template-columns:1.15fr 1fr;gap:40px;padding-bottom:0}.hero>div:first-child{align-self:end}.hero .txt{position:relative;z-index:1;padding-bottom:44px}.list{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr 1fr;gap:48px}}
 </style></head><body>
 <header class="w"><nav aria-label="Seções"><a href="#treino" id="n1">Treino</a><a href="#historico" id="n2">Histórico</a><span id="wt" hidden></span></nav></header>
 <main id="m"></main>
@@ -242,15 +242,61 @@ const ALL=[
  a:'Corpo inclinado, braços esticados',b:'Mãos perto da testa',caps:['Dobre os cotovelos e puxe o corpo, soltando o ar','Aperte o bíceps','Volte devagar, puxando o ar','Corpo reto, da cabeça aos pés'],
  st:['Fique de frente para o ponto em que a fita está presa e segure as alças, palmas para cima.','Ande com os pés para a frente e incline o corpo para trás, com os braços esticados.','Mantenha o corpo reto como uma tábua.','Dobre os cotovelos e leve as mãos em direção à testa. Os cotovelos ficam altos.','Volte devagar. Quanto mais inclinado o corpo, mais difícil.'],
  er:['Deixar os cotovelos caírem.','Dobrar o quadril.','Voltar soltando o corpo.'],
- obs:'Entendi “funcional” como a fita de suspensão, porque a ficha não traz carga. Se você faz com halter, elástico ou polia, me avise.',q:'rosca bíceps TRX fita de suspensão'}];
+ obs:'Entendi “funcional” como a fita de suspensão, porque a ficha não traz carga. Se você faz com halter, elástico ou polia, me avise.',q:'rosca bíceps TRX fita de suspensão'},
+{id:'d1',g:'Core',n:'Quatro apoios, braço e perna opostos',f:'Também chamado de perdigueiro ou bird dog',rx:'2 x 10 de cada lado',reps:[10,10],alt:1,eq:'Tapete ou toalha no chão',
+ mus:'Lombar, glúteos e abdômen, que trabalham juntos para o tronco não balançar.',
+ a:'Mãos e joelhos no chão',b:'Braço e perna opostos esticados',caps:['Estique um braço e a perna oposta, soltando o ar','Segure 2 segundos, quadril parado','Volte devagar e troque de lado','Mãos sob os ombros, joelhos sob o quadril'],
+ st:['Apoie as mãos embaixo dos ombros e os joelhos embaixo do quadril.','Firme a barriga e deixe as costas retas.','Estique um braço para a frente e a perna do lado oposto para trás, até a altura do tronco.','Segure 2 segundos sem girar o quadril.','Volte devagar e faça com o outro braço e a outra perna.'],
+ er:['Afundar a lombar ao subir a perna.','Girar o quadril para o lado.','Levantar a cabeça. Olhe para o chão.'],obs:'Serve também de aquecimento. Faça sem pressa.',q:'perdigueiro bird dog execução'},
+{id:'d2',g:'Abdômen',n:'Barriga para cima, braço e perna opostos',f:'Também chamado de inseto morto ou dead bug',rx:'3 x 10 de cada lado',reps:[10,10,10],alt:1,eq:'Tapete ou toalha no chão',
+ mus:'Abdômen profundo, que segura a lombar no lugar.',
+ a:'Braços para cima, joelhos dobrados',b:'Braço e perna opostos perto do chão',caps:['Desça um braço e a perna oposta, soltando o ar','Pare perto do chão, lombar encostada','Volte devagar e troque de lado','Lombar colada no chão, joelhos sobre o quadril'],
+ st:['Deite de costas, com os braços apontados para o teto.','Suba as pernas com os joelhos dobrados em 90 graus.','Aperte a lombar contra o chão.','Leve um braço para trás e estique a perna do lado oposto, sem encostar no chão.','Volte ao início e faça do outro lado.'],
+ er:['Deixar a lombar sair do chão. Se sair, desça menos a perna.','Fazer rápido.','Prender a respiração.'],obs:'Mais fácil: mexa só as pernas. Mais difícil: segure 3 segundos embaixo.',q:'dead bug abdominal execução'},
+{id:'d3',g:'Abdômen',n:'Prancha com os antebraços no chão',f:'Prancha parada',rx:'3 x 30 s',reps:[30,30,30],seg:30,eq:'Tapete ou toalha no chão',
+ mus:'Abdômen inteiro. Glúteos e ombros ajudam.',
+ a:'Antebraços e pés no chão, quadril baixo',b:'Corpo reto, segure 30 s',caps:['Suba o quadril até o corpo ficar reto','Segure 30 segundos, sem prender a respiração','Desça com controle','Cotovelos embaixo dos ombros'],
+ st:['Apoie os antebraços no chão, com os cotovelos embaixo dos ombros.','Estique as pernas e apoie a ponta dos pés.','Contraia a barriga e os glúteos e suba o quadril até formar uma linha reta.','Segure 30 segundos respirando normalmente.'],
+ er:['Deixar o quadril cair. Se a lombar doer, pare.','Empinar o quadril.','Olhar para a frente. Olhe para o chão.'],obs:'Mais fácil: apoie os joelhos. Mais difícil: segure 45 segundos.',q:'prancha abdominal antebraço execução'},
+{id:'d4',g:'Abdômen',n:'Prancha de lado, parada',f:'Prancha lateral',rx:'3 x 20 s de cada lado',reps:[20,20,20],seg:20,lado:1,eq:'Tapete ou toalha no chão',
+ mus:'Oblíquos, na lateral da barriga do lado que está para baixo.',
+ a:'De lado, quadril perto do chão',b:'Corpo reto, segure 20 s',caps:['Suba o quadril, soltando o ar','Segure 20 segundos, respirando','Desça com controle e troque de lado','Cotovelo embaixo do ombro'],
+ st:['Deite de lado e apoie o antebraço, com o cotovelo embaixo do ombro.','Deixe as pernas esticadas, um pé sobre o outro.','Suba o quadril até o corpo formar uma linha reta.','Segure 20 segundos. Desça e troque de lado.'],
+ er:['Deixar o quadril cair.','Girar o tronco para a frente.','Deixar o ombro subir em direção à orelha.'],obs:'Mais fácil: dobre os joelhos e apoie-os no chão. Mais difícil: segure 30 segundos.',q:'prancha lateral isométrica execução'},
+{id:'d5',g:'Glúteos',n:'Ponte, subindo o quadril',f:'Elevação de quadril no chão',rx:'3 x 15',reps:[15,15,15],eq:'Tapete ou toalha no chão',
+ mus:'Glúteos. A parte de trás da coxa e o abdômen ajudam.',
+ a:'Quadril perto do chão',b:'Quadril alto, tronco e coxas em linha',caps:['Suba o quadril, soltando o ar','Aperte os glúteos por 2 segundos','Desça devagar, puxando o ar','Pés no chão, joelhos dobrados'],
+ st:['Deite de costas, com os joelhos dobrados e os pés no chão, na largura do quadril.','Deixe os braços ao lado do corpo.','Empurre o chão com os calcanhares e suba o quadril.','Aperte os glúteos por 2 segundos no alto.','Desça devagar, sem descansar no chão.'],
+ er:['Arquear a lombar no alto.','Empurrar com a ponta dos pés.','Abrir ou fechar os joelhos.'],obs:'Mais difícil: faça com um pé no chão e a outra perna esticada, 10 de cada lado.',q:'ponte de glúteos no chão execução'},
+{id:'d6',g:'Abdômen',n:'Descida das pernas, deitado',f:'Abdominal com elevação de pernas',rx:'3 x 10',reps:[10,10,10],eq:'Tapete ou toalha no chão',
+ mus:'Abdômen, principalmente a parte de baixo. A frente do quadril ajuda.',
+ a:'Pernas apontadas para o teto',b:'Pernas baixas, sem encostar no chão',caps:['Desça as pernas em 3 segundos','Pare antes de a lombar sair do chão','Suba de novo, soltando o ar','Pernas para o alto, lombar colada no chão'],
+ st:['Deite de costas, com os braços ao lado do corpo.','Suba as duas pernas juntas, apontando para o teto.','Aperte a lombar contra o chão.','Desça as pernas em 3 segundos, até onde a lombar continuar encostada.','Suba de novo, sem dar impulso.'],
+ er:['Deixar a lombar sair do chão. Se sair, desça menos.','Soltar as pernas de uma vez.','Prender a respiração.'],obs:'Mais fácil: faça com os joelhos dobrados ou uma perna de cada vez.',q:'abdominal infra elevação de pernas no chão execução'},
+{id:'d7',g:'Peito e core',n:'Flexão de braços',f:'Flexão no chão',rx:'3 x 8',reps:[8,8,8],vr:['Pernas esticadas','Joelhos no chão'],eq:'Só o chão',
+ mus:'Peitoral e tríceps. O abdômen mantém o corpo reto.',
+ a:'Braços esticados, corpo reto',b:'Peito perto do chão',caps:['Desça devagar, puxando o ar','Peito perto do chão, corpo reto','Empurre o chão e suba, soltando o ar','Mãos no chão, corpo reto e barriga firme'],
+ st:['Apoie as mãos um pouco mais abertas que os ombros.','Deixe o corpo reto, da cabeça aos pés ou da cabeça aos joelhos.','Firme a barriga e os glúteos.','Dobre os cotovelos e desça até o peito ficar perto do chão.','Empurre o chão e suba sem deixar o quadril cair.'],
+ er:['Deixar o quadril cair ou empinar.','Abrir os cotovelos em linha com os ombros. Deixe-os perto de 45 graus do corpo.','Descer só a cabeça.'],obs:'Se não completar 8 com o corpo reto, use a versão com os joelhos no chão.',q:'flexão de braços execução correta'},
+{id:'d8',g:'Pernas e glúteos',n:'Agachamento livre',f:'Agachamento com o peso do corpo',rx:'3 x 15',reps:[15,15,15],eq:'Só o chão',
+ mus:'Quadríceps, na frente da coxa, e glúteos.',
+ a:'Em pé, pés na largura dos ombros',b:'Quadril para trás, joelhos dobrados',caps:['Desça como se fosse sentar, puxando o ar','Peito aberto, calcanhares no chão','Empurre o chão e suba, soltando o ar','Em pé, pés na largura dos ombros'],
+ st:['Fique em pé, com os pés na largura dos ombros e as pontas levemente para fora.','Firme a barriga.','Leve o quadril para trás e dobre os joelhos. Estique os braços à frente para equilibrar.','Desça até onde conseguir manter as costas retas.','Empurre o chão com o pé inteiro e suba.'],
+ er:['Deixar os joelhos caírem para dentro.','Tirar os calcanhares do chão.','Arredondar as costas.'],obs:'Mais fácil: sente e levante de uma cadeira. Mais difícil: desça em 4 segundos.',q:'agachamento livre peso do corpo execução'},
+{id:'d9',g:'Core',n:'Joelho ao peito, em apoio',f:'Também chamado de escalador ou mountain climber',rx:'3 x 10 de cada lado',reps:[10,10,10],alt:1,eq:'Só o chão',
+ mus:'Abdômen e frente do quadril. Os ombros sustentam o corpo.',
+ a:'Apoio nas mãos, corpo reto',b:'Um joelho perto do peito',caps:['Traga um joelho ao peito, soltando o ar','Barriga firme, quadril baixo','Volte o pé e troque de perna','Mãos embaixo dos ombros, corpo reto'],
+ st:['Apoie as mãos no chão, embaixo dos ombros, com o corpo reto.','Firme a barriga.','Traga um joelho em direção ao peito.','Volte o pé e traga o outro joelho.','Comece devagar. Acelere só se conseguir manter o quadril parado.'],
+ er:['Empinar o quadril.','Balançar o corpo.','Deixar os ombros irem para trás das mãos.'],obs:'Devagar trabalha mais o abdômen. Rápido cansa mais e acelera o coração.',q:'mountain climber escalador execução'}];
 ALL.push({...ALL.find(e=>e.id=='c2'),id:'a1'});
 ALL.sort((x,y)=>x.id[0]<y.id[0]?-1:x.id[0]>y.id[0]?1:x.id.slice(1)-y.id.slice(1));
 // músculo principal, descanso sugerido entre séries e antes do próximo exercício (segundos)
 const INF={a1:['Iliopsoas e reto femoral (frente do quadril e da coxa)',30,30],a2:['Isquiotibiais (parte de trás da coxa)',30,30],a3:['Panturrilha e tornozelo',0,30],a4:['Abdômen',45,60],a5:['Quadríceps (frente da coxa) e glúteos',90,120],a6:['Quadríceps (frente da coxa) e glúteos',90,120],a7:['Isquiotibiais (parte de trás da coxa)',60,90],a8:['Adutores (parte de dentro da coxa)',60,90],a9:['Glúteos',90,120],a10:['Panturrilha',60,90],
 b1:['Rotadores da coluna (meio das costas) e peito',0,30],b2:['Ombros e tríceps',0,30],b3:['Ombros e músculos das escápulas',0,30],b4:['Oblíquos (lateral da barriga)',45,60],b5:['Peitoral, parte de cima',90,120],b6:['Peitoral',60,90],b7:['Meio das costas e grande dorsal',90,90],b8:['Grande dorsal (lateral das costas)',90,90],b9:['Ombros e trapézio',60,90],b10:['Deltoide lateral (lado do ombro)',60,90],b11:['Tríceps (parte de trás do braço)',60,90],b12:['Bíceps (frente do braço)',60,90],
-c1:['Grande dorsal (lateral das costas)',0,30],c2:['Iliopsoas e reto femoral (frente do quadril e da coxa)',30,30],c3:['Subescapular (dentro do ombro)',45,60],c4:['Reto abdominal',45,60],c5:['Grande dorsal (lateral das costas)',90,90],c6:['Meio das costas e grande dorsal',90,90],c7:['Deltoides (ombros)',90,90],c8:['Bíceps (frente do braço)',60,90],c9:['Bíceps e braquial (frente do braço)',60,90]};
+c1:['Grande dorsal (lateral das costas)',0,30],c2:['Iliopsoas e reto femoral (frente do quadril e da coxa)',30,30],c3:['Subescapular (dentro do ombro)',45,60],c4:['Reto abdominal',45,60],c5:['Grande dorsal (lateral das costas)',90,90],c6:['Meio das costas e grande dorsal',90,90],c7:['Deltoides (ombros)',90,90],c8:['Bíceps (frente do braço)',60,90],c9:['Bíceps e braquial (frente do braço)',60,90],
+d1:['Lombar, glúteos e abdômen',30,30],d2:['Abdômen profundo',45,45],d3:['Abdômen',45,45],d4:['Oblíquos (lateral da barriga)',30,45],d5:['Glúteos',45,60],d6:['Abdômen, parte de baixo',45,60],d7:['Peitoral e tríceps',60,60],d8:['Quadríceps (frente da coxa) e glúteos',45,60],d9:['Abdômen',45,60]};
 for(const e of ALL)[e.mp,e.ds,e.de]=INF[e.id];
-const WK={A:'Pernas, glúteos e abdômen',B:'Peito, costas, ombros, tríceps e bíceps',C:'Costas, ombros, bíceps e abdômen'};
+const WK={A:'Pernas, glúteos e abdômen',B:'Peito, costas, ombros, tríceps e bíceps',C:'Costas, ombros, bíceps e abdômen',D:'Abdômen e core em casa, sem aparelhos'};
 let wk='A',EX=[];const setWk=l=>{wk=l;EX=ALL.filter(e=>e.id[0]==l.toLowerCase())};
 
 
@@ -346,12 +392,32 @@ b11(t){const h=[142,160],n=[222,114],s=[209,122],e=[166,142],w=po(e,46,88+68*t);
 b12(t){const A=[214,274],g=(-90-38+20*t),h=po(A,129,g),n=po(A,220,g),s=po(A,205,g),c=po(A,248,g+1),an=[338,2],e=P([129,91],[192,66],t),w=P([171,71],[168,26],t);const s0=s;const e1=t<1?ik(s0,w,48,46,1):ik(s0,w,48,46,1);
  return[R(290,-8,96,10,MT)+L([w,an],4,'#10211f')+arm([s[0]+4,s[1]],[w[0]+5,w[1]+3],1,1)+leg([h[0]+3,h[1]],[224,274],-1,1,[16,-3])+leg(h,A,-1,0,[16,-3])+torso(n,h)+head(n,c,1,-25)+arm(s,w,1)+M([P(s,e1,.5),P(s,e1,.85)],9)+L([po(w,9,60),po(w,-9,60)],6,MT),w,P(s,e1,.65)]}});
 const LB={a2:['Posterior da coxa',214,196],a3:['Tornozelo',290,190],a4:['Abdômen',170,146],a5:['Coxa e glúteo',262,110],a6:['Coxa e glúteo',262,130],a7:['Posterior da coxa',160,78],a8:['Interno da coxa',240,160],a9:['Glúteos',240,150],a10:['Panturrilha',40,170],b1:['Meio das costas',222,70],b2:['Ombros',296,190],b3:['Ombros',296,190],b4:['Oblíquos',210,170],b5:['Peito',240,120],b6:['Peito',310,190],b7:['Costas',30,110],b8:['Grande dorsal',22,150],b9:['Ombros e trapézio',240,196],b10:['Ombros',300,190],b11:['Tríceps',60,80],b12:['Bíceps',250,130],c1:['Grande dorsal',250,150],c2:['Frente do quadril',14,110],c3:['Dentro do ombro',250,150],c4:['Abdômen',250,170],c5:['Grande dorsal',22,150],c6:['Meio das costas',24,110],c7:['Ombro',318,170],c8:['Bíceps',290,170],c9:['Bíceps e braquial',232,170]};LB.a1=LB.c2;
+Object.assign(LB,{d1:['Lombar e abdômen',110,134],d2:['Abdômen',222,136],d3:['Abdômen',170,146],d4:['Oblíquos',210,170],d5:['Glúteos',60,150],d6:['Abdômen',50,190],d7:['Peito',120,140],d8:['Coxa e glúteo',250,200],d9:['Abdômen',60,150]});
+const lie=(x,y=266)=>head([x,y],[x-28,y-1],1,-80);
+Object.assign(D,{
+d1(t,k){const h=[153,206],n=[244,184],s=[229,187],go=(o,q)=>{const kn=po([h[0]+o,h[1]],66,90+88*q),a=po(kn,64,180-2*q);return[[h[0]+o,h[1]],a,-1,o>0,q>.5?[-6,14]:[-14,5],kn]},w=q=>po(s,93,90-102*q),A=k?0:t,B=k?t:0,f=go(4,k?t:0),m=go(0,k?0:t),wf=w(A),wn=w(B);
+ return[mat(70,210)+arm([s[0]+4,s[1]],[wf[0]+4,wf[1]],1,1)+leg(...f)+leg(...m)+torso(n,h)+M([[172,190],[212,180]],9)+head(n,[271,177],1,50)+arm(s,wn,1),k?wn:m[1],[192,185]]},
+d2(t,k){const h=[214,264],s=[137,258],lg=(o,q)=>{const kn=po([h[0]+o,h[1]],66,-90+78*q),a=po(kn,64,4*q);return[[h[0]+o,h[1]],a,1,o>0,[4,-15],kn]},w=(o,q)=>po([s[0]+o,s[1]],92,-90-82*q),A=k?t:0,B=k?0:t,wn=w(0,B),wf=w(5,A);
+ return[mat(30,330)+arm([s[0]+5,s[1]],wf,1,1)+leg(...lg(4,B))+leg(...lg(0,A))+torso([123,264],h)+M([[162,252],[196,254]],11)+lie(123,264)+arm(s,wn,1),k?lg(0,t)[1]:wn,[178,252]]},
+d3(t){const h=P([214,258],[208,240],t),n=[304,224],a=[83,262],s=P(n,h,.16),q=u=>{const p=P(n,h,u);return[p[0],p[1]+9]};
+ return[mat(60,300)+arm([s[0]+4,s[1]],[338,276],1,1,[298,274])+leg([h[0]+3,h[1]],[87,262],1,1,[5,12])+leg(h,a,1,0,[5,12])+torso(n,h)+M([q(.38),q(.8)],11)+head(n,[330,216],1,55)+arm(s,[334,276],1,0,[s[0],274]),h,q(.6)]},
+d4(t){return D.b4(t)},
+d5(t){const n=[108,263],h=P([197,265],[181,210],t),a=[252,272],s=P(n,h,.17);
+ return[mat(50,270)+leg([h[0]+4,h[1]],[262,272],-1,1)+arm(s,[212,277],1,1)+torso(n,h)+leg(h,a,-1)+M([[h[0]-9,h[1]+10],[h[0]+14,h[1]+11]],11)+lie(108,263),h,[h[0],h[1]+10]]},
+d6(t){const h=[196,264],g=-90+68*t,a=po(h,129,g),o=po([0,0],16,g-85);
+ return[mat(40,320)+arm([120,266],[208,277],1,1)+leg([h[0]+4,h[1]],[a[0]+5,a[1]],1,1,o)+leg(h,a,1,0,o)+torso([105,264],h)+M([[146,252],[180,254]],11)+lie(105,264),a,[163,253]]},
+d7(t,k){const p=k?[136,270]:[62,264],u=k?66:130,L1=k?141:205,g=k?-37+27*t:-21.5+16.5*t,h=po(p,u,g),n=po(p,u+91,g),s=po(p,L1,g),w=[k?250:256,276],lg=(o)=>k?leg([h[0]+o,h[1]],[74+o,264],1,o>0,[-6,-14],[p[0]+o,p[1]]):leg([h[0]+o,h[1]],[p[0]+o,p[1]],1,o>0,[5,12]),q=x=>{const y=P(n,h,x);return[y[0]+4,y[1]+10]};
+ return[arm([s[0]+4,s[1]],[w[0]+8,w[1]],1,1)+lg(4)+lg(0)+torso(n,h)+M([q(.24),q(.46)],12)+head(n,po(n,28,g+8),1,50)+arm(s,w,1),s,q(.35)]},
+d8(t){const h=P([196,148],[162,206],t),n=[h[0]+4+30*t,h[1]-91+5*t],s=P(n,h,.17),a=[210,274],kn=ik(h,a,66,64,-1),w=po(s,92,86-90*t);
+ return[arm([s[0]+5,s[1]],[w[0]+6,w[1]],1,1)+leg([h[0]+4,h[1]],[222,274],-1,1)+leg(h,a,-1)+M([P(h,kn,.3),P(h,kn,.85)],12)+torso(n,h)+head(n,[n[0]+4+6*t,n[1]-27])+arm(s,w,1),h,P(h,kn,.6)]},
+d9(t,k){const p=[62,264],g=-21.5,h=po(p,130,g),n=po(p,221,g),s=po(p,205,g),w=[256,276],q=x=>{const y=P(n,h,x);return[y[0]+4,y[1]+10]},lg=(o,u)=>{const an=[p[0]+130*u,p[1]-4*u-24*Math.sin(Math.PI*u)],H=[h[0]+o,h[1]],kn=ik(H,an,66,64,-1);return[H,an,1,o>0,[5,12],kn]},A=lg(0,k?0:t),B=lg(4,k?t:0);
+ return[arm([s[0]+4,s[1]],[w[0]+8,w[1]],1,1)+leg(...B)+torso(n,h)+M([q(.4),q(.8)],11)+leg(...A)+head(n,po(n,28,g+8),1,50)+arm(s,w,1),(k?B:A)[5],q(.55)]}});
 const fig=(id,t,k=0,full=1)=>{const[s,,m]=D[id](t,k);let x='';
  if(full&&full<3){const pts=[...Array(13)].map((_,i)=>D[id](i/12,k)[1]),a=pts[11],b=pts[12],g=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;
   x=L(pts,3.5,'#fff','stroke-dasharray="1 8"')+L([po(b,11,g+145),b,po(b,11,g-145)],4,'#fff')}
  if(full==2){const[l,X,Y]=LB[id],w=l.length*8+22;x+=L([m,[X+w/2,Y]],2,'#10211f')+O(m,4,'#fff','stroke="#10211f" stroke-width="2"')+R(X,Y-13,w,26,'#10211f',5)+`<text x="${X+w/2}" y="${Y+5}" text-anchor="middle" font-size="15" font-weight="600" fill="#fff">${l}</text>`}
  return`<rect ${id=='b1'?'display="none" ':''}x="-1200" y="${F}" width="2800" height="20" fill="var(--floor)"/>${s}${x}`};
-const vb=(e,f)=>/^(a10|b2|b3)$/.test(e.id)?'-20 -40 440 344':f&&/^(c1|c4|a2|a4|b4)$/.test(e.id)?'0 114 400 190':'0 -8 400 312';
+const vb=(e,f)=>/^(a10|b2|b3)$/.test(e.id)?'-20 -40 440 344':f&&/^(c1|c4|a2|a4|b4|d[1-79])$/.test(e.id)?'0 114 400 190':'0 -8 400 312';
 const svg=(e,t,k,f)=>{k=k||S.vr?.[e.id]||0;return`<svg viewBox="${vb(e,f)}" role="img" aria-label="${e.n}: ${t?e.b:e.a}">${fig(e.id,t,k,f)}</svg>`;};
 
 // ---------- Dados ----------
@@ -361,11 +427,11 @@ let S={items:{},rest:60};try{S=Object.assign(S,JSON.parse(localStorage.getItem(K
 const day=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const local=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 let push=()=>{},over=null;
-const sess=()=>Object.entries(S.items).filter(([k,v])=>/^[ABC]-\d/.test(k)&&!v.del&&Object.values(v.ex||{}).some(a=>a.some(x=>x.ok))).sort((a,b)=>b[0].slice(2).localeCompare(a[0].slice(2))||b[1].u-a[1].u);
+const sess=()=>Object.entries(S.items).filter(([k,v])=>/^[A-D]-\d/.test(k)&&!v.del&&Object.values(v.ex||{}).some(a=>a.some(x=>x.ok))).sort((a,b)=>b[0].slice(2).localeCompare(a[0].slice(2))||b[1].u-a[1].u);
 const cur=()=>{if(over)return over;const t=wk+'-'+day(),y=new Date();y.setDate(y.getDate()-1);const p=wk+'-'+day(y),v=S.items[p];return !S.items[t]&&v&&!v.del&&!v.fim&&Date.now()-v.u<144e5?p:t};
 const save=(id,v)=>{v.u=Date.now();S.items[id]=v;local();push(id)};
 const last=(e)=>sess().find(([k,v])=>k.slice(2)<cur().slice(2)&&v.ex[e.id]?.some(x=>x.ok))?.[1].ex[e.id];
-const lastKg=(e,i)=>{for(const k of Object.keys(S.items).filter(k=>/^[ABC]-/.test(k)&&k.slice(2)<cur().slice(2)).sort((a,b)=>b.slice(2)<a.slice(2)?-1:1)){const v=S.items[k],x=v.del?null:v.ex?.[e.id]?.[i]?.kg;if(x!=null)return x}return null};
+const lastKg=(e,i)=>{for(const k of Object.keys(S.items).filter(k=>/^[A-D]-/.test(k)&&k.slice(2)<cur().slice(2)).sort((a,b)=>b.slice(2)<a.slice(2)?-1:1)){const v=S.items[k],x=v.del?null:v.ex?.[e.id]?.[i]?.kg;if(x!=null)return x}return null};
 const rows=e=>{const v=S.items[cur()];if(v&&!v.del&&v.ex[e.id])return v.ex[e.id];return e.reps.map((r,i)=>({kg:lastKg(e,i)??e.kg?.[i]??null,r,ok:false}))};
 const setRow=(e,i,p)=>{const id=cur(),v=S.items[id]&&!S.items[id].del?structuredClone(S.items[id]):{ex:{}};const a=structuredClone(rows(e));Object.assign(a[i],p);v.ex[e.id]=a;save(id,v)};
 // tempos: cada série pode ter s (início) e e (término), em ms
@@ -457,7 +523,7 @@ const detail=e=>{if(!EX.includes(e)){setWk(e.id[0].toUpperCase());over=null}cons
  <div class="two"><div><section id="sets"></section><section><h2>Como fazer</h2><ol>${e.st.map(s=>`<li>${s}</li>`).join('')}</ol></section></div>
  <div><section><h2>Do início ao final</h2><div class="stills" id="st">${still(e)}</div></section>
  <section><h2>Onde você deve sentir</h2><p>${e.mus}</p></section><section><h2>Evite</h2><ul>${e.er.map(s=>`<li>${s}</li>`).join('')}</ul></section>
- <section class="note"><b>Na sua ficha:</b> ${e.f}${e.obs?`<br>${e.obs}`:''}${code?`<br>${code.join(' e ')}: código da sua academia. Pergunte ao professor o que indica e anote abaixo.`:''}${e.tempo?`<br>A ficha não explica o tempo de ${e.tempo} s. Pode ser o total do exercício, com os descansos. Confirme com o professor.`:''}</section>
+ <section class="note">${wk=='D'?'':'<b>Na sua ficha:</b> '}${e.f}${e.obs?`<br>${e.obs}`:''}${code?`<br>${code.join(' e ')}: código da sua academia. Pergunte ao professor o que indica e anote abaixo.`:''}${e.tempo?`<br>A ficha não explica o tempo de ${e.tempo} s. Pode ser o total do exercício, com os descansos. Confirme com o professor.`:''}</section>
  <section><h2><label for="nota">Minhas anotações</label></h2><textarea id="nota" placeholder="Ex.: altura do banco, furo do apoio, o que o professor corrigiu">${esc(nt)}</textarea></section>
  <a class="btn" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.q)}">Buscar vídeo no YouTube</a></div></div>
  <div class="pn">${p?`<a class="btn" href="#${p.id}">Anterior</a>`:'<span></span>'}<a class="btn" href="#treino">Lista</a>${n?`<a class="btn go" href="#${n.id}">Próximo</a>`:'<a class="btn go" href="#treino">Concluir</a>'}</div></div>`;
