@@ -83,9 +83,10 @@
   <div class="painel">
     <div class="topo"><h2 id="titVitrine">Compartilhar coleção</h2><button id="fecharVitrine" class="fecha" aria-label="Fechar">✕</button></div>
     <div id="opcoesVitrine">
-      <label class="campo">Quais cartas <select id="quais"></select></label>
+      <div class="grupo"><span id="rotModo">Quais cartas</span><div class="abas tres" id="modoVitrine" role="group" aria-labelledby="rotModo"></div></div>
+      <label class="campo" id="blocoQuais">Grupo <select id="quais"></select></label>
       <div id="quantasBloco"><span id="rotQuantas">Quantas</span><div class="abas tira" id="quantas" role="group" aria-labelledby="rotQuantas"></div></div>
-      <div id="escolha" hidden><input id="buscaEscolha" type="search" placeholder="Buscar jogo" aria-label="Buscar jogo para incluir"><p id="contaEscolha" role="status"></p><div id="listaEscolha"></div></div>
+      <div id="escolha" hidden><button id="abrirSeletor"></button><p id="contaEscolha"></p></div>
       <label class="campo">Título <input id="tituloVitrine" type="text" maxlength="42" autocomplete="off"></label>
       <div class="abas" id="formatoVitrine" role="group" aria-label="Tamanho"></div>
       <div class="abas" id="tipoVitrine" role="group" aria-label="Tipo de arquivo"></div>
@@ -95,6 +96,16 @@
     <div id="fazendoVitrine" class="fazendo" hidden><progress id="barraVitrine" max="1" value="0"></progress><button id="cancelarVitrine">Cancelar</button></div>
     <p id="recadoVitrine" class="recado" role="status"></p>
   </div>
+  <section id="seletor" aria-labelledby="titSeletor" hidden>
+    <div class="barra">
+      <h2 id="titSeletor">Escolher cartas</h2>
+      <div class="filtro"><input id="buscaEscolha" type="search" placeholder="Buscar jogo" aria-label="Buscar jogo"><select id="nivelEscolha" aria-label="Raridade"></select></div>
+      <div class="filtro"><button id="marcarTodas">Marcar todas</button><button id="limparEscolha">Limpar</button></div>
+    </div>
+    <div id="listaEscolha"></div>
+    <p id="semEscolha" hidden>Nenhum jogo com esse nome.</p>
+    <div class="pe"><button class="cheio" id="prontoEscolha"></button></div>
+  </section>
 </dialog>
 <script type="module" src="app.js"></script>
 </body>

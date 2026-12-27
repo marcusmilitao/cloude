@@ -4,9 +4,9 @@ import { nivel, numerar } from './psn.js';
 const lista = [
   ['Cinzas do Norte', 'PS5', 'gelo', '2026-11-29', 63, 118.4, 2.1, 'Lenda da Última Crista', 'Conquiste todos os outros troféus de Cinzas do Norte.', 51, ['Primeira neve', 'Sem tocar no escudo', 'O rei sob o gelo']],
   ['Órbita Zero', 'PS5', 'orbita', '2026-08-15', 34, 52.7, 7.8, 'Volta para casa', 'Leve a tripulação inteira de volta e conquiste os demais troféus.', 42, ['Decolagem', 'Órbita perfeita', 'Silêncio no rádio']],
-  ['Asfalto 88', 'PS4', 'asfalto', '2026-03-07', 12, 31.2, 14.6, 'Dona da madrugada', 'Vença todas as corridas da temporada e conquiste os demais troféus.', 36, ['Tanque cheio', 'Volta sem freio', 'Última largada']],
-  ['Canto do Abismo', 'PS5', 'abismo', '2025-10-19', 21, 24.5, 31.3, 'Amiga das baleias', 'Descubra todas as criaturas e conquiste os demais troféus.', 29, ['Primeiro mergulho', 'Oito mil metros', 'A canção completa']],
-  ['Vale das Raposas', 'PS4', 'bosque', '2025-05-02', 8, 17.8, 44.9, 'Rabo de fogo', 'Conquiste todos os outros troféus do vale.', 33, ['Toca nova', 'Nenhum galho quebrado', 'Outono sem fim']],
+  ['Asfalto 88', 'PS4', 'asfalto', '2026-03-07', 12, 31.2, 22.6, 'Dona da madrugada', 'Vença todas as corridas da temporada e conquiste os demais troféus.', 36, ['Tanque cheio', 'Volta sem freio', 'Última largada']],
+  ['Canto do Abismo', 'PS5', 'abismo', '2025-10-19', 21, 24.5, 52.3, 'Amiga das baleias', 'Descubra todas as criaturas e conquiste os demais troféus.', 29, ['Primeiro mergulho', 'Oito mil metros', 'A canção completa']],
+  ['Vale das Raposas', 'PS4', 'bosque', '2025-05-02', 8, 17.8, 61.9, 'Rabo de fogo', 'Conquiste todos os outros troféus do vale.', 33, ['Toca nova', 'Nenhum galho quebrado', 'Outono sem fim']],
   ['Aurum: a cidade enterrada', 'PS4', 'ruinas', '2024-12-28', 147, 86.1, 3.9, 'Guardião do sol', 'Decifre os segredos de Aurum e conquiste os demais troféus.', 57, ['Pá na areia', 'O labirinto de olhos fechados', 'Porta do sol']],
 ];
 export const exemplos = numerar(lista.map(([jogo, plataforma, cena, dia, dias, h, taxa, nome, detalhe, total, [ini, dificil, fim]]) => {

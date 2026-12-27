@@ -30,7 +30,7 @@ A mesma seleção pode ser vista em lista ou como livro (`livro.js`), com índic
 
 ## Números e vitrine
 
-"Meus números" é um painel que abre e fecha no topo. "Compartilhar coleção" (`vitrine.js`) monta uma imagem ou vídeo com as cartas escolhidas: as três primeiras em destaque, o resto em grade.
+"Meus números" é um painel que abre e fecha no topo. "Compartilhar coleção" (`vitrine.js`) monta uma imagem ou vídeo com todas as cartas, um grupo (raridade, recentes, mais horas) ou as que a pessoa marcar uma a uma nas miniaturas. As três primeiras saem em destaque, o resto em grade.
 
 ## Imagem própria
 
@@ -56,4 +56,4 @@ Usa [gifenc](https://github.com/mattdesl/gifenc) (MIT), [mp4-muxer](https://gith
 
 ## Vídeo de divulgação
 
-`preview/divulga/montar.sh PASTA` grava as telas reais do app com uma coleção fictícia e monta o vídeo vertical de 32 s.
+`preview/divulga/montar.sh PASTA` grava as telas reais do app com uma coleção fictícia e monta o vídeo vertical de 32 s. Com cartas exportadas pelo app, `minhas.py` prepara as imagens e `montar.sh PASTA PRONTAS` faz a versão de 37 s; as cartas e a lista ficam fora do repositório.

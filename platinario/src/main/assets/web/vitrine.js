@@ -2,7 +2,7 @@
 import { faces, tela, pct, horas, NIVEIS } from './carta.js';
 import { vestir } from './capa.js';
 const $ = id => document.getElementById(id), T = '"Saira Extra Condensed", "Arial Narrow", sans-serif', B = 'Saira, Arial, sans-serif';
-const FORMATOS = { post: ['Post', 1350], story: ['Story', 1920] }, DURA = 8, MAX = 21, VAO = 18;
+const FORMATOS = { post: ['Post', 1350], story: ['Story', 1920] }, DURA = 8, VAO = 18;
 const faixa = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a))), sai = p => 1 - (1 - p) ** 3, salta = p => 1 + 2.2 * (p - 1) ** 3 + 1.2 * (p - 1) ** 2;
 
 const vao = w => Math.min(VAO, w * 0.12);
@@ -58,36 +58,56 @@ export function pintarVitrine(g, W, H, D, t = 99) {
 
 const abre = url => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = url; });
 const semAcento = s => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const ESCOLHA = 'platinario.escolha';
+const lidas = () => { try { const l = JSON.parse(localStorage.getItem(ESCOLHA)); return Array.isArray(l) ? l : []; } catch { return []; } };
 /** Liga a tela de compartilhar coleção ao app. */
 export function criarVitrine(app) {
-  let quais = 'raras', quantas = 9, formato = 'post', tipo = 'imagem', escolhidas = [], editou = false, D = null, pedido = 0, trabalho = null, quadro = 0, inicio = 0, mudaTexto = 0; const guardadas = new Map(), calmo = matchMedia('(prefers-reduced-motion:reduce)');
+  let modo = 'grupo', quais = 'raras', quantas = 9, formato = 'post', tipo = 'imagem', escolhidas = lidas(), editou = false, D = null, pedido = 0, trabalho = null, quadro = 0, inicio = 0, mudaTexto = 0; const guardadas = new Map(), calmo = matchMedia('(prefers-reduced-motion:reduce)');
   let marca; const porTaxa = (a, b) => (a.platina.taxa ?? 101) - (b.platina.taxa ?? 101);
   const CONJUNTOS = { raras: ['Mais raras', 'Minhas platinas mais raras', l => l.sort(porTaxa)], recentes: ['Mais recentes', 'Minhas últimas platinas', l => l.sort((a, b) => b.quando - a.quando)], horas: ['Mais horas', 'Minhas platinas mais longas', l => l.sort((a, b) => b.segundos - a.segundos)], ...Object.fromEntries([['ultra', 'Só ultrarraras', 'Minhas ultrarraras'], ['muito', 'Só muito raras', 'Minhas muito raras'], ['rara', 'Só raras', 'Minhas raras'], ['comum', 'Só comuns', 'Minhas platinas comuns']].map(([k, a, b]) => [k, [a, b, l => l.filter(c => c.nivel === k).sort(porTaxa)]])), escolher: ['Escolher uma a uma', 'Minhas platinas favoritas', l => { const m = new Map(l.map(c => [c.id, c])); return escolhidas.map(i => m.get(i)).filter(Boolean); }] };
-  const conjunto = () => CONJUNTOS[quais][2]([...app.cartas()]), usadas = () => { const l = conjunto(); return quais === 'escolher' ? l : l.slice(0, quantas); };
+  CONJUNTOS.todas = ['Todas', 'Minha coleção de platinas', l => l.sort(porTaxa)];
+  const chave = () => modo === 'grupo' ? quais : modo === 'todas' ? 'todas' : 'escolher', conjunto = () => CONJUNTOS[chave()][2]([...app.cartas()]), usadas = () => { const l = conjunto(); return modo === 'grupo' ? l.slice(0, quantas) : l; };
   const altura = () => FORMATOS[formato][1];
   function abas(id, itens, sel, muda) { $(id).replaceChildren(...itens.map(([v, t]) => { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', v === sel); b.onclick = () => { muda(v); tudo(); }; return b; })); }
   function opcoes() {
     const l = app.cartas(), total = conjunto().length;
-    $('quais').replaceChildren(...Object.entries(CONJUNTOS).filter(([k]) => !NIVEIS[k] || l.some(c => c.nivel === k)).map(([k, v]) => new Option(v[0] + (NIVEIS[k] ? ` (${l.filter(c => c.nivel === k).length})` : ''), k))); $('quais').value = quais;
-    const op = [3, 6, 9, 12, 15, MAX].filter(n => n < total); $('quantasBloco').hidden = quais === 'escolher' || !op.length;
+    $('quais').replaceChildren(...Object.entries(CONJUNTOS).filter(([k]) => NIVEIS[k] ? l.some(c => c.nivel === k) : k !== 'escolher' && k !== 'todas').map(([k, v]) => new Option(v[0] + (NIVEIS[k] ? ` (${l.filter(c => c.nivel === k).length})` : ''), k))); $('quais').value = quais;
+    abas('modoVitrine', [['todas', 'Todas'], ['grupo', 'Por grupo'], ['escolher', 'Eu escolho']], modo, v => { modo = v; if (v === 'escolher' && !conjunto().length) seletor(true); });
+    const op = [3, 6, 9, 12, 15, 21].filter(n => n < total); $('blocoQuais').hidden = modo !== 'grupo'; $('quantasBloco').hidden = modo !== 'grupo' || !op.length;
     abas('quantas', [...op.map(n => [n, String(n)]), [Infinity, `Todas (${total})`]], quantas >= total ? Infinity : quantas, v => { quantas = v; });
     abas('formatoVitrine', Object.entries(FORMATOS).map(([k, v]) => [k, v[0]]), formato, v => { formato = v; });
     $('tipoVitrine').hidden = !app.temVideo(); if (!app.temVideo()) tipo = 'imagem'; abas('tipoVitrine', [['imagem', 'Imagem'], ['video', 'Vídeo']], tipo, v => { tipo = v; });
-    $('escolha').hidden = quais !== 'escolher'; if (!editou) $('tituloVitrine').value = CONJUNTOS[quais][1];
-    $('contaEscolha').textContent = escolhidas.length ? `${escolhidas.length} de ${MAX}. As três primeiras que você marcar ganham destaque.` : `Marque até ${MAX}. As três primeiras ganham destaque.`;
+    $('escolha').hidden = modo !== 'escolher'; if (!editou) $('tituloVitrine').value = CONJUNTOS[chave()][1];
+    $('abrirSeletor').textContent = total ? `Trocar cartas (${total})` : 'Escolher cartas'; $('contaEscolha').textContent = total > 3 ? 'As três primeiras que você marcou saem maiores.' : '';
     situacao();
   }
   function situacao() {
     const vazio = !usadas().length; $('acoesVitrine').hidden = !!trabalho; $('fazendoVitrine').hidden = !trabalho; $('opcoesVitrine').inert = !!trabalho;
     $('enviarVitrine').hidden = !app.aparelho; $('salvarVitrine').hidden = !app.podeBaixar(); $('salvarVitrine').className = app.aparelho ? '' : 'cheio'; $('salvarVitrine').textContent = app.aparelho ? 'Salvar' : 'Baixar'; for (const k of ['enviarVitrine', 'salvarVitrine']) $(k).disabled = vazio || !D?.pronta;
   }
+  /* Seletor: todas as cartas em miniatura, para marcar uma a uma */
+  const lembrar = () => { try { localStorage.setItem(ESCOLHA, JSON.stringify(escolhidas)); } catch { /* vale só agora */ } };
+  const visiveis = () => { const q = semAcento($('buscaEscolha').value.trim()), k = $('nivelEscolha').value; return [...app.cartas()].sort(porTaxa).filter(c => (!k || c.nivel === k) && semAcento(c.jogo).includes(q)); };
+  function marcas() {
+    const ordem = new Map(escolhidas.map((id, i) => [id, i + 1])), n = escolhidas.length;
+    for (const b of $('listaEscolha').children) { const o = ordem.get(b.dataset.id); b.setAttribute('aria-pressed', !!o); b.querySelector('i').textContent = o || ''; }
+    $('prontoEscolha').textContent = n ? `Usar ${n} ${n === 1 ? 'carta' : 'cartas'}` : 'Marque pelo menos uma'; $('prontoEscolha').disabled = !n; $('limparEscolha').disabled = !n;
+  }
   function lista() {
-    const q = semAcento($('buscaEscolha').value.trim()), l = [...app.cartas()].sort(porTaxa).filter(c => semAcento(c.jogo).includes(q));
-    $('listaEscolha').replaceChildren(...l.map(c => { const r = document.createElement('label'), i = document.createElement('input'), n = document.createElement('span'), p = document.createElement('small'); i.type = 'checkbox'; i.checked = escolhidas.includes(c.id); n.textContent = c.jogo; p.textContent = pct(c.platina.taxa); r.append(i, n, p);
-      i.onchange = () => { if (i.checked && escolhidas.length >= MAX) { i.checked = false; $('contaEscolha').textContent = `Já são ${MAX}. Desmarque uma para trocar.`; return; } escolhidas = i.checked ? [...escolhidas, c.id] : escolhidas.filter(x => x !== c.id); tudo(); }; return r; }));
+    for (const cv of $('listaEscolha').querySelectorAll('canvas')) app.vigia.unobserve(cv);
+    const l = visiveis(); $('semEscolha').hidden = !!l.length; $('marcarTodas').disabled = !l.length;
+    $('listaEscolha').replaceChildren(...l.map(c => {
+      const b = document.createElement('button'), cv = document.createElement('canvas'), n = document.createElement('i'), t = document.createElement('span'); b.dataset.id = c.id; b.ariaLabel = app.rotulo(c); cv.carta = c; t.textContent = c.jogo; b.append(cv, n, t);
+      b.onclick = () => { escolhidas = escolhidas.includes(c.id) ? escolhidas.filter(x => x !== c.id) : [...escolhidas, c.id]; marcas(); }; app.vigia.observe(cv); return b;
+    })); marcas();
+  }
+  function seletor(abrir) {
+    if (abrir) { const l = app.cartas(), tem = new Set(l.map(c => c.id)); escolhidas = escolhidas.filter(i => tem.has(i)); $('buscaEscolha').value = ''; $('nivelEscolha').replaceChildren(new Option('Todas', ''), ...Object.entries(NIVEIS).filter(([k]) => l.some(c => c.nivel === k)).map(([k, v]) => new Option(v.nome, k))); }
+    for (const x of $('vitrine').querySelectorAll('.cena,.painel')) x.inert = abrir; $('seletor').hidden = !abrir;
+    if (abrir) { lista(); $('seletor').scrollTop = 0; } else { for (const cv of $('listaEscolha').querySelectorAll('canvas')) app.vigia.unobserve(cv); $('listaEscolha').replaceChildren(); lembrar(); tudo(); $('abrirSeletor').focus({ preventScroll: true }); }
   }
   function textos() {
-    if (!D) return; const l = app.cartas(), t = app.totais(), n = D.cartas.length; D.titulo = $('tituloVitrine').value.trim() || CONJUNTOS[quais][1];
+    if (!D) return; const l = app.cartas(), t = app.totais(), n = D.cartas.length; D.titulo = $('tituloVitrine').value.trim() || CONJUNTOS[chave()][1];
     D.sub = n === l.length ? `${n} ${n === 1 ? 'platina' : 'platinas'}` : `${n} de ${l.length.toLocaleString('pt-BR')} platinas`;
     D.numeros = $('comNumeros').checked ? [[l.length.toLocaleString('pt-BR'), l.length === 1 ? 'platina' : 'platinas'], ...(t.h ? [[horas(t.h), 'nos jogos platinados']] : []), ...(t.rara ? [[pct(t.rara.platina.taxa), 'a mais rara']] : [])] : null;
   }
@@ -102,7 +122,7 @@ export function criarVitrine(app) {
       if (!guardadas.has(k)) { const F = await faces(c, w); if (meu !== pedido) return; guardadas.set(k, F.frente); if (i % 3 === 0) { pintar(); $('recadoVitrine').textContent = l.length > 12 ? `Montando: ${i + 1} de ${l.length}` : ''; await new Promise(r => setTimeout(r)); if (meu !== pedido) return; } }
       novo.cartas[i].img = guardadas.get(k);
     }
-    novo.pronta = true; $('recadoVitrine').textContent = l.length ? '' : 'Marque as cartas que vão aparecer.'; situacao(); mostrar();
+    novo.pronta = true; $('recadoVitrine').textContent = l.length ? '' : 'Escolha as cartas que vão aparecer.'; situacao(); mostrar();
   }
   async function exportar(enviar) {
     if (trabalho || !D?.pronta) return; const meu = trabalho = new AbortController(), d = D, H = altura(), mp4 = tipo === 'video'; $('recadoVitrine').textContent = ''; $('barraVitrine').value = 0; situacao(); let recado = '';
@@ -115,10 +135,12 @@ export function criarVitrine(app) {
     trabalho = null; $('recadoVitrine').textContent = recado; situacao(); if (aberta()) mostrar();
   }
   const aberta = () => $('vitrine').open;
-  function fechar() { trabalho?.abort(); pedido++; D = null; cancelAnimationFrame(quadro); guardadas.clear(); $('vitrine').close(); }
-  $('quais').onchange = () => { quais = $('quais').value; if (quais === 'escolher') lista(); tudo(); };
+  function fechar() { if (!$('seletor').hidden) { seletor(false); return; } trabalho?.abort(); pedido++; D = null; cancelAnimationFrame(quadro); guardadas.clear(); $('vitrine').close(); }
+  $('quais').onchange = () => { quais = $('quais').value; tudo(); };
+  $('abrirSeletor').onclick = () => seletor(true); $('prontoEscolha').onclick = () => seletor(false); $('nivelEscolha').onchange = lista; $('limparEscolha').onclick = () => { escolhidas = []; marcas(); };
+  $('marcarTodas').onclick = () => { const tem = new Set(escolhidas); escolhidas = [...escolhidas, ...visiveis().map(c => c.id).filter(i => !tem.has(i))]; marcas(); };
   $('buscaEscolha').oninput = lista; $('tituloVitrine').oninput = () => { editou = !!$('tituloVitrine').value.trim(); textos(); clearTimeout(mudaTexto); if (tipo !== 'video') mudaTexto = setTimeout(() => pintar(), 60); };
   $('comNumeros').onchange = tudo; $('fecharVitrine').onclick = fechar; $('vitrine').oncancel = e => { e.preventDefault(); fechar(); }; $('cancelarVitrine').onclick = () => trabalho?.abort();
   $('enviarVitrine').onclick = () => exportar(true); $('salvarVitrine').onclick = () => exportar(false);
-  return { aberta, fechar, abrir() { editou = false; const n = app.nivelAtual(); quais = n || (NIVEIS[quais] ? 'raras' : quais); if (quais === 'escolher') lista(); $('vitrine').showModal(); tudo(); } };
+  return { aberta, fechar, abrir() { editou = false; const n = app.nivelAtual(); if (n) modo = 'grupo'; quais = n || (NIVEIS[quais] ? 'raras' : quais); $('vitrine').showModal(); tudo(); } };
 }

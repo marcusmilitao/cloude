@@ -110,7 +110,7 @@ const visto = new IntersectionObserver(l => l.forEach(async e => {
 }), { rootMargin: '500px' });
 const semAcento = s => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const ordens = { recentes: (a, b) => b.quando - a.quando, raras: (a, b) => (a.platina.taxa ?? 101) - (b.platina.taxa ?? 101), horas: (a, b) => b.segundos - a.segundos, rapidas: (a, b) => (a.quando - a.inicio) - (b.quando - b.inicio), nome: (a, b) => a.jogo.localeCompare(b.jogo, 'pt-BR') };
-const PARTE = { ultra: 'até 5% dos jogadores', muito: 'de 5% a 10%', rara: 'de 10% a 20%', comum: 'mais de 20%' };
+const PARTE = { ultra: 'até 5% dos jogadores', muito: 'de 5% a 15%', rara: 'de 15% a 50%', comum: 'mais de 50%' };
 const metal = k => `linear-gradient(100deg,${NIVEIS[k].metal.join(',')})`, platinas = n => `${n} ${n === 1 ? 'platina' : 'platinas'}`;
 let nivelSel = null;
 function el(tipo, texto, classe) { const e = document.createElement(tipo); if (texto != null) e.textContent = texto; if (classe) e.className = classe; return e; }
@@ -304,7 +304,7 @@ async function entregar(b, nome, enviar) {
   const r = (enviar ? nativo.compartilhar : nativo.salvar).call(nativo, nome, b.type, await base64(b));
   return r === 'ok' ? (enviar ? '' : `Salvo em ${b.type.startsWith('video/') ? 'Filmes' : 'Imagens'}/Platideck (${pesoDe(b)}).`) : 'O celular não conseguiu gravar o arquivo. Veja se há espaço livre.';
 }
-const vitrine = criarVitrine({ cartas: () => cartas, totais, entregar, temVideo: () => video, gravarVideo, aparelho: !!nativo, podeBaixar: () => !!nativo || !!baixar, metalDe: k => NIVEIS[k].metal, nivelAtual: () => nivelSel });
+const vitrine = criarVitrine({ cartas: () => cartas, totais, entregar, temVideo: () => video, gravarVideo, aparelho: !!nativo, podeBaixar: () => !!nativo || !!baixar, metalDe: k => NIVEIS[k].metal, nivelAtual: () => nivelSel, vigia: visto, rotulo });
 $('exportarColecao').onclick = () => vitrine.abrir();
 async function exportar(enviar) {
   if (trabalho) return;

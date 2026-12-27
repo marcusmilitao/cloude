@@ -20,7 +20,7 @@ export function segundos(iso) {
   return m ? (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0) : 0;
 }
 export const imagem = u => u ? '/img?u=' + encodeURIComponent(u.replace(/^http:/, 'https:')) : null;
-export const nivel = (taxa, raro) => ['ultra', 'muito', 'rara', 'comum'][raro ?? (taxa == null ? 3 : taxa <= 5 ? 0 : taxa <= 10 ? 1 : taxa <= 20 ? 2 : 3)];
+export const nivel = (taxa, raro) => ['ultra', 'muito', 'rara', 'comum'][raro ?? (taxa == null ? 3 : taxa <= 5 ? 0 : taxa <= 15 ? 1 : taxa <= 50 ? 2 : 3)];
 const familia = p => p.includes('PS5') ? 'ps5' : p.includes('PS4') ? 'ps4' : 'outro';
 const generos = j => [...(j?.concept?.genres || []), ...(j?.concept?.localizedGenres || []), ...(j?.genres || [])].map(g => typeof g === 'string' ? g : g?.name || g?.key || '').join(',');
 function arteDoJogo(j) {
