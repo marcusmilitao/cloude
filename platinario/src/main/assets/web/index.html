@@ -25,14 +25,18 @@
     </div>
   </section>
   <section id="album">
+    <h2 id="titRaridade">Coleção por raridade</h2>
+    <div id="proporcao" aria-hidden="true"></div>
+    <div id="niveis" role="group" aria-labelledby="titRaridade"></div>
     <div id="filtros">
       <input id="busca" type="search" placeholder="Buscar jogo" aria-label="Buscar jogo">
       <select id="ordem" aria-label="Ordenar">
-        <option value="recentes">Mais recentes</option><option value="raras">Mais raras</option><option value="horas">Mais horas</option><option value="rapidas">Mais rápidas</option><option value="nome">Nome</option>
+        <option value="recentes">Mais recentes</option><option value="raras">Por raridade</option><option value="horas">Mais horas</option><option value="rapidas">Mais rápidas</option><option value="nome">Nome</option>
       </select>
     </div>
+    <div id="filtrado" role="status"><p id="resumoNivel"></p><button id="verTodas">Ver todas</button></div>
     <div id="grade"></div>
-    <p id="nada" hidden>Nenhuma carta com esse nome.</p>
+    <p id="nada" hidden>Nenhuma carta encontrada.</p>
   </section>
 </main>
 <dialog id="oficina" aria-labelledby="tit">

@@ -1,4 +1,4 @@
-import { faces, esquecer, data, pct, horas, tela } from './carta.js';
+import { faces, esquecer, data, pct, horas, tela, NIVEIS } from './carta.js';
 import { girar, MODOS, repouso } from './anim.js';
 import { pintar as pintarFilme, duracao } from './epico.js';
 import { ACOES, NOMES, acaoDe } from './elenco.js';
@@ -86,15 +86,44 @@ const visto = new IntersectionObserver(l => l.forEach(async e => {
 }), { rootMargin: '500px' });
 const semAcento = s => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const ordens = { recentes: (a, b) => b.quando - a.quando, raras: (a, b) => (a.platina.taxa ?? 101) - (b.platina.taxa ?? 101), horas: (a, b) => b.segundos - a.segundos, rapidas: (a, b) => (a.quando - a.inicio) - (b.quando - b.inicio), nome: (a, b) => a.jogo.localeCompare(b.jogo, 'pt-BR') };
+const PARTE = { ultra: 'até 5% dos jogadores', muito: 'de 5% a 10%', rara: 'de 10% a 20%', comum: 'mais de 20%' };
+const metal = k => `linear-gradient(100deg,${NIVEIS[k].metal.join(',')})`, platinas = n => `${n} ${n === 1 ? 'platina' : 'platinas'}`;
+let nivelSel = null;
+function el(tipo, texto, classe) { const e = document.createElement(tipo); if (texto != null) e.textContent = texto; if (classe) e.className = classe; return e; }
+/** Quantas platinas há em cada raridade. Tocar em uma filtra o álbum; tocar de novo mostra tudo. */
+function raridades() {
+  const n = Object.fromEntries(Object.keys(NIVEIS).map(k => [k, cartas.filter(c => c.nivel === k).length]));
+  if (!n[nivelSel]) nivelSel = null;
+  $('proporcao').replaceChildren(...Object.keys(n).filter(k => n[k]).map(k => { const i = el('i'); i.style.flex = n[k]; i.style.background = metal(k); if (nivelSel && nivelSel !== k) i.style.opacity = 0.3; return i; }));
+  $('niveis').classList.toggle('filtrando', !!nivelSel);
+  const foco = document.activeElement?.dataset?.nivel;
+  $('niveis').replaceChildren(...Object.entries(NIVEIS).map(([k, v]) => {
+    const b = el('button'), faixa = el('span', null, 'faixa'), gemas = el('span', null, 'gemas'), conta = el('span', null, 'conta'), parte = Math.round(n[k] / cartas.length * 100);
+    gemas.append(...Array.from({ length: v.gemas }, () => el('i'))); faixa.append(el('span', v.nome), gemas); faixa.style.background = metal(k);
+    conta.append(el('b', n[k]), n[k] && !parte ? 'menos de 1%' : `${parte}% do total`); b.append(faixa, conta, el('small', PARTE[k]));
+    b.dataset.nivel = k; b.disabled = !n[k]; b.ariaLabel = `${v.nome}: ${platinas(n[k])}`; b.setAttribute('aria-pressed', nivelSel === k);
+    b.onclick = () => { nivelSel = nivelSel === k ? null : k; album(); }; return b;
+  }));
+  if (foco) $('niveis').querySelector(`[data-nivel=${foco}]`)?.focus({ preventScroll: true });
+}
 function album() {
-  const q = semAcento($('busca').value.trim()), l = cartas.filter(c => semAcento(c.jogo).includes(q)).sort(ordens[$('ordem').value]);
+  raridades();
+  const q = semAcento($('busca').value.trim()), ordem = $('ordem').value, l = cartas.filter(c => (!nivelSel || c.nivel === nivelSel) && semAcento(c.jogo).includes(q)).sort(ordens[ordem]);
   visto.disconnect();
-  $('grade').replaceChildren(...l.map(c => {
+  const cartao = c => {
     const b = document.createElement('button'), cv = document.createElement('canvas');
     cv.carta = c; b.ariaLabel = `${c.jogo}, platina ${c.n}, ${pct(c.platina.taxa)} dos jogadores`; b.onclick = () => abrir(c); b.append(cv); visto.observe(cv); return b;
-  }));
+  };
+  // "Por raridade" separa o álbum em grupos, um por nível.
+  $('grade').replaceChildren(...(ordem !== 'raras' ? l.map(cartao) : Object.keys(NIVEIS).flatMap(k => {
+    const g = l.filter(c => c.nivel === k); if (!g.length) return [];
+    const h = el('h3', NIVEIS[k].nome + ' '); h.append(el('span', g.length)); return [h, ...g.map(cartao)];
+  })));
+  $('filtrado').hidden = !nivelSel || !l.length;
+  if (nivelSel) { const s = l.reduce((t, c) => t + (c.segundos || 0), 0); $('resumoNivel').textContent = `${NIVEIS[nivelSel].nome}: ${platinas(l.length)}${s ? `, ${horas(s)} de jogo` : ''}`; }
   $('nada').hidden = l.length > 0;
 }
+$('verTodas').onclick = () => { nivelSel = null; album(); };
 $('busca').oninput = $('ordem').onchange = album;
 function pintar() { destaque(); album(); }
 function tudo() { conta(); pintar(); }

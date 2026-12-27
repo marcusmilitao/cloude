@@ -20,6 +20,10 @@ A Sony não oferece API pública de troféus. O app usa os mesmos endereços do 
 
 Animação principal (`foto.js`): a arte oficial do jogo fica como é e ganha profundidade, luz e um clima escolhido pelo título ou gênero.
 
+## Raridade
+
+O álbum mostra quantas platinas há em cada nível (Ultrarrara, Muito rara, Rara, Comum). Tocar em um nível filtra as cartas; a ordem "Por raridade" separa o álbum em grupos.
+
 ## Imagem própria
 
 "Trocar imagem da carta" (`capa.js`) põe uma foto, ou um quadro de vídeo, no lugar da arte oficial. Vale para a carta parada e as animações, com enquadramento e zoom, e fica só no aparelho.

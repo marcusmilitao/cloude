@@ -10,8 +10,8 @@ android {
         applicationId = "br.com.platinario"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
     }
     // Chave de testes fixa: sem ela, cada máquina assina diferente e o Android recusa a atualização.
     signingConfigs {
