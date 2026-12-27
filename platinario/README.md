@@ -1,4 +1,4 @@
-# Platinário
+# Platideck
 
 App Android que transforma cada platina de PlayStation em uma carta colecionável, com frente, verso, um filme de ação e outras três animações. Exporta PNG, GIF e vídeo MP4.
 
@@ -19,6 +19,14 @@ A Sony não oferece API pública de troféus. O app usa os mesmos endereços do 
 ## Foto viva
 
 Animação principal (`foto.js`): a arte oficial do jogo fica como é e ganha profundidade, luz e um clima escolhido pelo título ou gênero.
+
+## Imagem própria
+
+"Trocar imagem da carta" (`capa.js`) põe uma foto, ou um quadro de vídeo, no lugar da arte oficial. Vale para a carta parada e as animações, com enquadramento e zoom, e fica só no aparelho.
+
+## Ícone
+
+`node preview/icone.cjs` redesenha o ícone do app.
 
 ## Filme de ação
 

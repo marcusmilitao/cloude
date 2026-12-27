@@ -2,14 +2,14 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Platinário</title>
+<title>Platideck</title>
 <meta name="claude:search" content="Álbum de cartas colecionáveis das platinas de PlayStation. Cada jogo platinado vira uma carta com raridade, tempo de jogo e a história dos troféus; dá para virar a carta, ver a foto do jogo ganhar vida, um filme de ação com personagem no estilo do jogo, outras três animações, e exportar em imagem, GIF ou vídeo. Visual de fichário de cartas brilhantes sobre verde-petróleo. Também: coleção de troféus, trophy cards.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
 <header>
-  <h1>Platinário</h1>
+  <h1>Platideck</h1>
   <nav id="conta"></nav>
 </header>
 <main>
@@ -41,10 +41,14 @@
     <div class="topo"><h2 id="tit"></h2><button id="fechar" aria-label="Fechar">✕</button></div>
     <div class="abas" id="modos" role="group" aria-label="Formato"></div>
     <div class="abas menor" id="opcoes" role="group" aria-label="Opções"></div>
+    <div id="troca">
+      <div class="linha"><button id="capa">Trocar imagem da carta</button><button id="semCapa" hidden>Usar a original</button><input id="arquivoCapa" type="file" accept="image/*,video/*" hidden></div>
+      <div id="quadro" hidden><label class="linha" id="porInstante">Momento <input id="instante" type="range" min="0" step="0.1"></label><label class="linha">Lados <input id="qx" type="range" min="0" max="1" step="0.01"></label><label class="linha">Altura <input id="qy" type="range" min="0" max="1" step="0.01"></label><label class="linha">Zoom <input id="qz" type="range" min="1" max="3" step="0.02"></label></div>
+    </div>
     <div id="estilo">
       <label class="linha" id="porEstilo">Estilo da ação <select id="acao"></select></label>
       <div class="linha"><button id="clipe">Usar meu clipe ou print</button><button id="semClipe" hidden>Remover</button><input id="arquivo" type="file" accept="video/*,image/*" hidden></div>
-      <div id="ajuste" hidden><label class="linha" id="quandoGolpe">Momento do golpe <input id="golpe" type="range" min="0" step="0.1"></label><label class="linha">Enquadramento <input id="lado" type="range" min="0" max="1" step="0.05"></label></div>
+      <div id="ajuste" hidden><label class="linha" id="quandoGolpe">Golpe <input id="golpe" type="range" min="0" step="0.1"></label><label class="linha">Lados <input id="lado" type="range" min="0" max="1" step="0.01"></label><label class="linha">Altura <input id="altura" type="range" min="0" max="1" step="0.01"></label><label class="linha">Zoom <input id="zoom" type="range" min="1" max="3" step="0.02"></label></div>
     </div>
     <p id="dica"></p>
     <div id="acoes"><button class="cheio" id="enviar">Compartilhar</button><button id="salvar">Salvar</button></div>

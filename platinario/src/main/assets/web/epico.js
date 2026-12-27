@@ -17,7 +17,7 @@ const limpa = (c, w, h) => { if (!c || c.width !== w || c.height !== h) c = tela
 function quando(R, a) { let x = 0, y = 6; for (let i = 0; i < 30; i++) { const m = (x + y) / 2; R.tempo(m) < a ? x = m : y = m; } return y; }
 
 export function filme(g, W, H, F, c, s) {
-  const R = c.clipe || ACOES[acaoDe(c)], nativa = NATIVAS[c.cena] === R || !!c.clipe, amb = nativa ? null : { arte: F.borrada, matiz: F.cor.h }, n = NIVEIS[c.nivel], forca = n.gemas, corta = forca === 4, imp = quando(R, R.impacto), ta = R.tempo(s), u = W / VW;
+  const R = c.clipe || ACOES[acaoDe(c)], nativa = !!c.clipe || (NATIVAS[c.cena] === R && !c.capa), amb = nativa ? null : { arte: F.borrada, matiz: F.cor.h }, n = NIVEIS[c.nivel], forca = n.gemas, corta = forca === 4, imp = quando(R, R.impacto), ta = R.tempo(s), u = W / VW;
   g.save(); g.imageSmoothingQuality = 'high';
   const pausa = forca === 4 ? 0.22 : 0.1, vira = imp + pausa + 0.28, assenta = vira + 0.95, m = io(fase(s, vira, assenta));
   const tremor = R.tremor(ta), sx = Math.sin(s * 131) * tremor * u, sy = Math.cos(s * 113) * tremor * u;

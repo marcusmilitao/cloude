@@ -232,7 +232,7 @@ class MainActivity : Activity() {
                 val v = ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, File(nome).name)
                     put(MediaStore.MediaColumns.MIME_TYPE, tipo)
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, if (tipo.startsWith("video/")) "Movies/Platinário" else "Pictures/Platinário")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, if (tipo.startsWith("video/")) "Movies/Platideck" else "Pictures/Platideck")
                 }
                 val uri = contentResolver.insert(if (tipo.startsWith("video/")) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v) ?: throw IOException()
                 try { contentResolver.openOutputStream(uri)!!.use { it.write(Base64.decode(base64, Base64.DEFAULT)) } } catch (e: Exception) { contentResolver.delete(uri, null, null); throw e }

@@ -4,30 +4,39 @@ import { tela } from './carta.js';
 import { sorteio } from './cenas.js';
 const GOLPE = 2.66, DEPOIS = 0.6, FPS = 15, W = 540, H = 720;
 const banco = () => new Promise((ok, nao) => { const r = indexedDB.open('platinario', 1); r.onupgradeneeded = () => r.result.createObjectStore('clipes'); r.onsuccess = () => ok(r.result); r.onerror = () => nao(r.error); });
-const usar = async (tipo, f) => { const b = await banco(); try { return await new Promise((ok, nao) => { const t = b.transaction('clipes', tipo), q = f(t.objectStore('clipes')); t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => nao(t.error); }); } finally { b.close(); } };
+export const usar = async (tipo, f) => { const b = await banco(); try { return await new Promise((ok, nao) => { const t = b.transaction('clipes', tipo), q = f(t.objectStore('clipes')); t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => nao(t.error); }); } finally { b.close(); } };
 const evento = (alvo, nome, ms = 12000) => new Promise((ok, nao) => { const fim = f => { clearTimeout(r); alvo.removeEventListener(nome, sim); alvo.removeEventListener('error', ruim); f(); }, sim = () => fim(ok), ruim = () => fim(() => nao(new Error('vídeo'))), r = setTimeout(ruim, ms); alvo.addEventListener(nome, sim); alvo.addEventListener('error', ruim); });
 
 /** Abre o arquivo escolhido. `golpe` é o segundo do impacto e `lado` vai de 0 (esquerda) a 1 (direita). */
 export async function abrirArquivo(arquivo) {
   const url = URL.createObjectURL(arquivo);
   try {
-    if (arquivo.type.startsWith('image/')) { const i = new Image(); i.src = url; await i.decode(); return { foto: i, url, duracao: 0, golpe: 0, lado: 0.5 }; }
+    if (!arquivo.type.startsWith('video/')) try { return { foto: await createImageBitmap(arquivo), url, duracao: 0, golpe: 0, lado: 0.5, altura: 0.5, zoom: 1 }; } catch { /* pode ser vídeo sem tipo */ }
     const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; const pronto = evento(v, 'loadeddata'); v.src = url; v.load(); await pronto;
     if (!v.videoWidth) throw new Error('vídeo');
     if (!isFinite(v.duration)) { const q = evento(v, 'seeked'); v.currentTime = 1e6; await q; }
-    const d = isFinite(v.duration) ? v.duration : v.currentTime; return { video: v, url, duracao: d, golpe: Math.min(d, Math.max(GOLPE, d / 2)), lado: 0.5 };
+    const d = isFinite(v.duration) ? v.duration : v.currentTime; return { video: v, url, duracao: d, golpe: Math.min(d, Math.max(GOLPE, d / 2)), lado: 0.5, altura: 0.5, zoom: 1 };
   } catch (e) { URL.revokeObjectURL(url); throw e; }
 }
 export function soltar(a) { if (!a) return; if (a.video) { a.video.removeAttribute('src'); a.video.load(); } URL.revokeObjectURL(a.url); }
 
+/** Leva o vídeo até o segundo `s` e devolve o elemento pronto para desenhar. */
+export async function quadroEm(a, s) { const v = a.video, t = Math.min(Math.max(0, a.duracao - 0.05), Math.max(0, s)); if (Math.abs(v.currentTime - t) > 0.001) { const q = evento(v, 'seeked'); v.currentTime = t; await q; } return v; }
+
+/** Pinta em `g` o recorte escolhido do quadro atual. */
+export function recorte(g, a, w, h) {
+  const f = a.video || a.foto, iw = f.videoWidth || f.width, ih = f.videoHeight || f.height, k = Math.max(w / iw, h / ih) * a.zoom, sw = w / k, sh = h / k;
+  g.imageSmoothingQuality = 'high'; g.drawImage(f, (iw - sw) * a.lado, (ih - sh) * a.altura, sw, sh, 0, 0, w, h);
+}
+
 /** Extrai os quadros em volta do golpe. */
 export async function extrair(a, anda, sinal) {
-  const fonte = a.video || a.foto, iw = a.video ? fonte.videoWidth : fonte.naturalWidth, ih = a.video ? fonte.videoHeight : fonte.naturalHeight, k = Math.max(W / iw, H / ih), quadros = [];
+  const quadros = [];
   const n = a.video ? Math.round((GOLPE + DEPOIS) * FPS) + 1 : 1;
   for (let i = 0; i < n; i++) {
     if (sinal?.aborted) throw new DOMException('', 'AbortError');
-    if (a.video) { const t = Math.min(Math.max(0, a.duracao - 0.05), Math.max(0, a.golpe - GOLPE + i / FPS)); if (Math.abs(fonte.currentTime - t) > 0.001) { const q = evento(fonte, 'seeked'); fonte.currentTime = t; await q; } }
-    const c = tela(W, H), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(fonte, (iw - W / k) * a.lado, (ih - H / k) / 2, W / k, H / k, 0, 0, W, H); quadros.push(c); anda?.((i + 1) / n);
+    if (a.video) await quadroEm(a, a.golpe - GOLPE + i / FPS);
+    const c = tela(W, H); recorte(c.getContext('2d'), a, W, H); quadros.push(c); anda?.((i + 1) / n);
   }
   return quadros;
 }

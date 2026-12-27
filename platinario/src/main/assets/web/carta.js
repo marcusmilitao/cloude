@@ -121,12 +121,12 @@ export function cobrir(g, im, x, y, w, h) {
   const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, k = Math.max(w / iw, h / ih);
   g.drawImage(im, (iw - w / k) / 2, (ih - h / k) * 0.3, w / k, h / k, x, y, w, h);
 }
-const carregar = url => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = url; });
+const carregar = url => typeof url !== 'string' ? url : new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = url; });
 
 const memoria = new Map();
 /** Carrega as imagens e devolve as três faces na largura pedida. */
 export async function faces(c, larg) {
-  const chave = c.id + '|' + larg + '|' + c.n;
+  const chave = c.id + '|' + larg + '|' + c.n + '|' + (c.capa || '');
   if (memoria.has(chave)) { const v = memoria.get(chave); memoria.delete(chave); memoria.set(chave, v); return v; }
   await fontes;
   const [arteUrl, icone] = await Promise.all([c.arte ? carregar(c.arte) : null, c.icone ? carregar(c.icone) : null]);

@@ -52,8 +52,10 @@ dialog[open]{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,420px
 .menor{grid-template-columns:repeat(3,minmax(0,1fr))}
 .menor button{font-size:14px;font-weight:400}
 .abas [aria-pressed=true]{background:var(--ink);color:#06282b;border-color:var(--ink);font-weight:600}
-#estilo,#ajuste{display:grid;gap:8px}
-#estilo[hidden],#ajuste[hidden]{display:none}
+#estilo,#ajuste,#troca,#quadro{display:grid;gap:8px}
+#estilo[hidden],#ajuste[hidden],#troca[hidden],#quadro[hidden]{display:none}
+#quadro,#ajuste{gap:0}
+#quadro .linha,#ajuste .linha{display:grid;grid-template-columns:76px 1fr}
 .linha{display:flex;align-items:center;gap:12px;color:var(--suave);font-size:15px}
 .linha select,.linha button:first-child,.linha input[type=range]{flex:1;min-width:0;color:var(--ink)}
 .linha input[type=range]{padding:0;height:44px;accent-color:var(--viva)}
