@@ -7,14 +7,14 @@ export const MODOS = {
   jornada: { nome: 'Jornada', s: 5.6 },
 };
 const TAU = Math.PI * 2;
-const lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-const fase = (t, a, b) => lim((t - a) / (b - a));
-const sai = x => 1 - (1 - x) ** 3;
+export const lim = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+export const fase = (t, a, b) => lim((t - a) / (b - a));
+export const sai = x => 1 - (1 - x) ** 3;
 const mola = x => x >= 1 ? 1 : 1 - Math.exp(-6 * x) * Math.cos(11 * x);
 
 let rascunho;
 /** Copia a face e passa o brilho holográfico por cima. */
-function comBrilho(face, nivel, p, forca = 1) {
+export function comBrilho(face, nivel, p, forca = 1) {
   if (!rascunho || rascunho.width !== face.width) rascunho = tela(face.width, face.height);
   const g = rascunho.getContext('2d'), k = face.width / CW;
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
@@ -53,7 +53,7 @@ function carta(g, F, face, cx, cy, h, ang, brilho, forca) {
   g.beginPath(); g.ellipse(cx, cy + h * 0.535, h * 0.33 * Math.max(0.15, Math.abs(Math.cos(ang))), h * 0.018, 0, 0, TAU); g.fill(); g.restore();
   girar(g, im, cx, cy, h, costas ? ang + Math.PI : ang);
 }
-function fundo(g, W, H, F, giro, luz) {
+export function fundo(g, W, H, F, giro, luz) {
   g.fillStyle = F.cor.fundo; g.fillRect(0, 0, W, H);
   g.save(); g.translate(W / 2, H / 2); g.rotate(giro); g.fillStyle = F.cor.meio;
   for (let i = 0; i < 14; i++) { g.rotate(TAU / 14); g.beginPath(); g.moveTo(0, 0); g.lineTo(-W * 0.13, H); g.lineTo(W * 0.13, H); g.fill(); }
@@ -62,7 +62,7 @@ function fundo(g, W, H, F, giro, luz) {
   f.addColorStop(0, F.cor.brilho); f.addColorStop(1, 'transparent');
   g.save(); g.globalAlpha = luz; g.fillStyle = f; g.fillRect(0, 0, W, H); g.restore();
 }
-function faiscas(g, W, H, t, n, F, seed) {
+export function faiscas(g, W, H, t, n, F, seed) {
   const r = sorteio(seed);
   for (let i = 0; i < n; i++) {
     const x = r() * W, y = r() * H, a = Math.sin(TAU * (t * (1 + Math.floor(r() * 2)) + r())), s = Math.max(0, a) * W * (0.008 + r() * 0.014);
@@ -71,7 +71,7 @@ function faiscas(g, W, H, t, n, F, seed) {
     g.beginPath(); g.moveTo(x, y - s); g.quadraticCurveTo(x, y, x + s, y); g.quadraticCurveTo(x, y, x, y + s); g.quadraticCurveTo(x, y, x - s, y); g.quadraticCurveTo(x, y, x, y - s); g.fill();
   }
 }
-function explosao(g, W, H, p, F, seed) {
+export function explosao(g, W, H, p, F, seed) {
   if (p <= 0 || p >= 1) return;
   const r = sorteio(seed), e = sai(p), cores = [...F.nivel.metal, F.cor.vivo];
   g.save(); g.translate(W / 2, H / 2);
@@ -85,7 +85,7 @@ function explosao(g, W, H, p, F, seed) {
   }
   g.restore();
 }
-function clarao(g, W, H, a) { if (a > 0) { g.save(); g.globalAlpha = lim(a); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.restore(); } }
+export function clarao(g, W, H, a) { if (a > 0) { g.save(); g.globalAlpha = lim(a); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.restore(); } }
 
 export function quadro(g, W, H, F, c, modo, t) {
   g.save(); g.imageSmoothingQuality = 'high';

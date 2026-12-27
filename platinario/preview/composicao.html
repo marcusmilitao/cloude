@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Filme da platina</title>
+<link rel="stylesheet" href="estilo.css">
+<style>html,body{margin:0;background:#000}#root{position:relative;width:1080px;height:1440px;overflow:hidden}canvas{display:block}</style>
+</head>
+<body>
+<div id="root" data-composition-id="platina" data-width="1080" data-height="1440" data-start="0" data-duration="__DUR__" data-no-timeline>
+  <canvas id="filme" width="1080" height="1440"></canvas>
+</div>
+<script type="module">
+import { faces } from './carta.js';
+import { filme } from './epico.js';
+import { exemplos } from './exemplos.js';
+const c = exemplos[__N__], g = document.getElementById('filme').getContext('2d');
+let F, tempo = 0;
+const desenha = () => { if (F) filme(g, 1080, 1440, F, c, tempo); };
+const pronto = faces(c, 1000).then(f => { F = f; desenha(); });
+(window.__hf ||= {}).buildReady = { ...(window.__hf.buildReady || {}), carta: pronto };
+addEventListener('hf-seek', e => { tempo = e.detail.time; if (F) desenha(); else e.detail.waitUntil(pronto); });
+</script>
+</body>
+</html>

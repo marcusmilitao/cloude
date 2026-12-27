@@ -1,12 +1,13 @@
 // Desenha a frente, o verso e a capa de uma carta em 750 x 1050 unidades.
 import { pintarCena, semente, sorteio } from './cenas.js';
+import { ACOES, pintarAcao } from './acao.js';
 export const CW = 750, CH = 1050;
 const T = 'Saira Extra Condensed, Arial Narrow, sans-serif', B = 'Saira, Arial, sans-serif';
 export const NIVEIS = {
-  ultra: { nome: 'Ultrarrara', metal: ['#fff', '#b8a7ff', '#6fe3e1', '#ffe08a', '#ff8fb1', '#fff'], foil: 1 },
-  muito: { nome: 'Muito rara', metal: ['#fff3c4', '#d79a35', '#fff0b5', '#9c6420', '#f6cf73'], foil: 0.75 },
-  rara: { nome: 'Rara', metal: ['#f4fbff', '#8fb3c4', '#e7f3f8', '#567b8d', '#c6dce5'], foil: 0.55 },
-  comum: { nome: 'Comum', metal: ['#e3e6e6', '#8b9496', '#d3d9da', '#5d6769', '#aab3b5'], foil: 0.4 },
+  ultra: { gemas: 4, nome: 'Ultrarrara', metal: ['#fff', '#b8a7ff', '#6fe3e1', '#ffe08a', '#ff8fb1', '#fff'], foil: 1 },
+  muito: { gemas: 3, nome: 'Muito rara', metal: ['#fff3c4', '#d79a35', '#fff0b5', '#9c6420', '#f6cf73'], foil: 0.75 },
+  rara: { gemas: 2, nome: 'Rara', metal: ['#f4fbff', '#8fb3c4', '#e7f3f8', '#567b8d', '#c6dce5'], foil: 0.55 },
+  comum: { gemas: 1, nome: 'Comum', metal: ['#e3e6e6', '#8b9496', '#d3d9da', '#5d6769', '#aab3b5'], foil: 0.4 },
 };
 export const CORES_TROFEU = { platinum: '#d9ecf2', gold: '#f3c04b', silver: '#c3ccd1', bronze: '#cf8250' };
 const num = (n, d = 0) => n.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: d });
@@ -72,7 +73,7 @@ export function tacaEnchendo(g, x, y, s, p, onda) {
   g.lineTo(40, 60); g.fill();
   g.restore();
 }
-function tema(arte) {
+function tema(arte, matiz) {
   const p = tela(24, 24), g = p.getContext('2d', { willReadFrequently: true });
   g.drawImage(arte, 0, 0, 24, 24);
   const d = g.getImageData(0, 0, 24, 24).data, peso = new Float32Array(24);
@@ -82,7 +83,7 @@ function tema(arte) {
     const h = mx === r ? ((v - b) / c + 6) % 6 : mx === v ? (b - r) / c + 2 : (r - v) / c + 4;
     peso[Math.floor(h * 4) % 24] += c * (0.4 + mx / 255);
   }
-  const total = peso.reduce((a, b) => a + b, 0), m = peso.indexOf(Math.max(...peso)), h = total ? m * 15 + 7 : 190, s = total ? 1 : 0.15;
+  const total = peso.reduce((a, b) => a + b, 0), m = peso.indexOf(Math.max(...peso)), h = matiz ?? (total ? m * 15 + 7 : 190), s = total ? 1 : 0.15;
   return { fundo: `hsl(${h} ${45 * s}% 9%)`, meio: `hsl(${h} ${48 * s}% 19%)`, vivo: `hsl(${h} ${85 * s}% 68%)`, brilho: `hsl(${h} ${75 * s}% 42%)` };
 }
 function linhas(g, texto, larg, max) {
@@ -128,9 +129,9 @@ export async function faces(c, larg) {
   if (memoria.has(chave)) { const v = memoria.get(chave); memoria.delete(chave); memoria.set(chave, v); return v; }
   await fontes;
   const [arteUrl, icone] = await Promise.all([c.arte ? carregar(c.arte) : null, c.icone ? carregar(c.icone) : null]);
-  const arte = arteUrl || pintarCena(c.cena, semente(c.jogo)), cor = tema(arte), k = larg / CW;
+  const arte = arteUrl || (ACOES[c.cena] ? pintarAcao(c.cena) : pintarCena(c.cena, semente(c.jogo))), cor = tema(arte, arteUrl ? undefined : ACOES[c.cena]?.matiz), k = larg / CW;
   const nova = pinta => { const t = tela(CW * k, CH * k), g = t.getContext('2d'); g.scale(k, k); g.imageSmoothingQuality = 'high'; pinta(g); return t; };
-  const v = { cor, nivel: NIVEIS[c.nivel], frente: nova(g => frente(g, c, arte, icone, cor)), verso: nova(g => verso(g, c, cor)), capa: nova(g => capa(g, c, cor)) };
+  const v = { cor, nivel: NIVEIS[c.nivel], frente: nova(g => frente(g, c, arte, icone, cor)), get vazada() { return this._v ||= nova(g => frente(g, c, arte, icone, cor, true)); }, verso: nova(g => verso(g, c, cor)), capa: nova(g => capa(g, c, cor)) };
   memoria.set(chave, v);
   if (memoria.size > 6) memoria.delete(memoria.keys().next().value);
   return v;
@@ -138,13 +139,37 @@ export async function faces(c, larg) {
 export const esquecer = () => memoria.clear();
 const fontes = Promise.all([`800 40px "Saira Extra Condensed"`, `600 40px "Saira Extra Condensed"`, '400 20px Saira', '600 20px Saira'].map(f => document.fonts.load(f))).catch(() => {});
 
-function frente(g, c, arte, icone, cor) {
+/** Faixa com a raridade da platina. `acesas` é quantas gemas já brilham. */
+export function faixaRaridade(g, c, acesas, texto = 1) {
+  const n = NIVEIS[c.nivel], t = c.platina.taxa, em = t > 0 ? Math.round(100 / t) : 0;
+  const f = g.createLinearGradient(22, 758, 728, 858);
+  n.metal.forEach((k, i) => f.addColorStop(i / (n.metal.length - 1), k));
+  g.save();
+  g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(22, 758, 706, 106);
+  g.globalAlpha = texto; g.fillStyle = f; g.fillRect(22, 758, 706, 106);
+  g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(22, 758, 706, 3);
+  g.fillStyle = '#10151a'; g.font = `800 62px ${T}`; g.fillText(n.nome, 52, 815);
+  g.font = `600 21px ${B}`; g.fillText(t == null ? 'a Sony não informou a porcentagem' : em > 2 ? `1 em cada ${em.toLocaleString('pt-BR')} jogadores tem esta platina` : 'dos jogadores têm esta platina', 52, 847);
+  g.textAlign = 'right'; g.font = `800 84px ${T}`; g.fillText(pct(t), 698, 840); g.textAlign = 'left';
+  g.font = `800 62px ${T}`; const x0 = 52 + g.measureText(n.nome).width + 34;
+  g.globalAlpha = 1;
+  for (let i = 0; i < 4; i++) gema(g, x0 + i * 36, 795, 17, i < acesas);
+  g.restore();
+}
+export function gema(g, x, y, s, acesa) {
+  g.save(); g.translate(x, y); g.beginPath(); g.moveTo(0, -s); g.lineTo(s * 0.78, 0); g.lineTo(0, s); g.lineTo(-s * 0.78, 0); g.closePath();
+  g.fillStyle = acesa ? '#10151a' : 'rgba(16,21,26,.16)'; g.fill();
+  if (acesa) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -s * 0.62); g.lineTo(s * 0.45, 0); g.lineTo(0, 0); g.fill(); g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.moveTo(0, -s * 0.62); g.lineTo(-s * 0.45, 0); g.lineTo(0, 0); g.fill(); }
+  g.restore();
+}
+/** `vazada`: sem arte e sem faixa, para a cena viva aparecer por trás. */
+function frente(g, c, arte, icone, cor, vazada) {
   const n = NIVEIS[c.nivel];
   moldura(g, n.metal);
   g.save(); g.beginPath(); g.roundRect(22, 22, CW - 44, CH - 44, 25); g.clip();
-  g.fillStyle = cor.fundo; g.fillRect(0, 0, CW, CH);
-  cobrir(g, arte, 22, 22, 706, 650);
-  let f = g.createLinearGradient(0, 380, 0, 674);
+  if (vazada) { g.clearRect(0, 0, CW, CH); g.fillStyle = cor.fundo; g.fillRect(0, 672, CW, CH); }
+  else { g.fillStyle = cor.fundo; g.fillRect(0, 0, CW, CH); cobrir(g, arte, 22, 22, 706, 650); }
+  let f = g.createLinearGradient(0, vazada ? 490 : 440, 0, 674);
   f.addColorStop(0, 'transparent'); f.addColorStop(1, cor.fundo);
   g.fillStyle = f; g.fillRect(0, 380, CW, 296);
   f = g.createLinearGradient(0, 22, 0, 150); f.addColorStop(0, 'rgba(0,0,0,.6)'); f.addColorStop(1, 'transparent');
@@ -168,25 +193,23 @@ function frente(g, c, arte, icone, cor) {
   for (const l of t.l) { g.fillText(l, 52, y); y += t.s * 0.92; }
   g.restore();
   g.fillStyle = cor.vivo; g.font = `600 27px ${B}`; g.fillText(corta(g, c.platina.nome, 640), 52, 736);
+  if (!vazada) faixaRaridade(g, c, n.gemas);
   // Números
-  const col = [[pct(c.platina.taxa), 'dos jogadores'], [horas(c.segundos), c.segundos ? 'de jogo no total' : 'sem tempo na Sony'], [duracao(c), 'até a platina']];
-  col.forEach(([v, r], i) => {
-    const x = 52 + i * 222;
-    if (i) { g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(x - 18, 776, 2, 96); }
-    let s = 72; do g.font = `800 ${s}px ${T}`; while (g.measureText(v).width > 196 && (s -= 3) > 30);
-    g.fillStyle = '#fff'; g.fillText(v, x, 834);
-    g.fillStyle = 'rgba(255,255,255,.76)'; g.font = `400 21px ${B}`; g.fillText(r, x, 868);
+  [[horas(c.segundos), c.segundos ? 'de jogo' : 'sem tempo na Sony'], [duracao(c), 'até a platina']].forEach(([v, r], i) => {
+    const x = 52 + i * 300;
+    let s = 58; do g.font = `800 ${s}px ${T}`; while (g.measureText(v).width > 170 && (s -= 3) > 30);
+    g.fillStyle = '#fff'; g.fillText(v, x, 920); const w = g.measureText(v).width;
+    g.fillStyle = 'rgba(255,255,255,.8)'; g.font = `400 22px ${B}`; g.fillText(corta(g, r, 276 - w), x + w + 12, 920);
   });
   // Rodapé
-  g.fillStyle = cor.meio; g.fillRect(0, 908, CW, 130);
+  g.fillStyle = cor.meio; g.fillRect(0, 946, CW, 100);
   let x = 52;
   for (const k of ['gold', 'silver', 'bronze']) {
     const q = c.trofeus.filter(z => z.g === k && z.q).length;
-    trofeu(g, x + 17, 966, 46, [CORES_TROFEU[k], CORES_TROFEU[k]]);
-    g.fillStyle = '#fff'; g.font = `800 42px ${T}`; g.fillText(q, x + 44, 981); x += 62 + g.measureText(String(q)).width;
+    trofeu(g, x + 17, 986, 44, [CORES_TROFEU[k], CORES_TROFEU[k]]);
+    g.fillStyle = '#fff'; g.font = `800 40px ${T}`; g.fillText(q, x + 44, 1000); x += 62 + g.measureText(String(q)).width;
   }
-  g.textAlign = 'right'; g.fillStyle = '#fff'; g.font = `800 40px ${T}`; g.fillText(n.nome, 698, 964);
-  g.fillStyle = 'rgba(255,255,255,.8)'; g.font = `400 22px ${B}`; g.fillText(data(c.quando), 698, 995); g.textAlign = 'left';
+  g.textAlign = 'right'; g.fillStyle = '#fff'; g.font = `600 25px ${B}`; g.fillText(data(c.quando), 698, 996); g.textAlign = 'left';
   g.restore();
 }
 

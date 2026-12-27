@@ -14,13 +14,13 @@ export function semente(texto) {
   return h >>> 0;
 }
 const L = 750, A = 700;
-function ceu(g, ...cores) {
+export function ceu(g, ...cores) {
   const f = g.createLinearGradient(0, 0, 0, A);
   cores.forEach((c, i) => f.addColorStop(i / (cores.length - 1), c));
   g.fillStyle = f;
   g.fillRect(0, 0, L, A);
 }
-function disco(g, x, y, r, cor, halo) {
+export function disco(g, x, y, r, cor, halo) {
   if (halo) {
     const f = g.createRadialGradient(x, y, r * 0.8, x, y, r * 3);
     f.addColorStop(0, halo);
@@ -33,7 +33,7 @@ function disco(g, x, y, r, cor, halo) {
   g.arc(x, y, r, 0, 7);
   g.fill();
 }
-function serra(g, r, y, alt, passo, cor, luz) {
+export function serra(g, r, y, alt, passo, cor, luz) {
   const p = [];
   for (let x = -passo; x <= L + passo * 2; x += passo) p.push([x + (r() - 0.5) * passo * 0.5, y - (p.length % 2 ? alt * (0.55 + r() * 0.45) : alt * r() * 0.25)]);
   g.fillStyle = cor;
@@ -54,7 +54,7 @@ function serra(g, r, y, alt, passo, cor, luz) {
     g.fill();
   }
 }
-function pontos(g, r, n, cor, ymax = A, max = 3) {
+export function pontos(g, r, n, cor, ymax = A, max = 3) {
   g.fillStyle = cor;
   for (let i = 0; i < n; i++) {
     g.globalAlpha = 0.3 + r() * 0.7;
