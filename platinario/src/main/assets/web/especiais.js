@@ -251,3 +251,11 @@ function faixas(g, k) { if (k <= 0) return; g.fillStyle = '#000'; g.fillRect(-5,
 export const ESPECIAIS = { ilha, teto, galaxia };
 export function arteEspecial(nome) { const c = tela(1100, 1100), g = c.getContext('2d'); g.scale(1100 / L, 1100 / L); g.translate(0, -190); ESPECIAIS[nome].arte(g); return c; }
 export function filmeEspecial(g, W, H, F, c, nome, t) { g.save(); g.imageSmoothingQuality = 'high'; g.scale(W / L, H / A); g.beginPath(); g.rect(0, 0, L, A); g.clip(); g.globalAlpha = 1; ESPECIAIS[nome].desenha(g, t, F, NIVEIS[c.nivel]); g.restore(); }
+/** Paisagens de teste, no lugar da arte oficial que vem da conta. */
+export function paisagem(nome) {
+  const c = tela(1100, 1100), g = c.getContext('2d'); g.scale(1100 / L, 1100 / L); g.translate(0, -190);
+  if (nome === 'ilha') { camera(g, 400, 590, 1.12, 0, () => posto(g, 1, 0)); folhas(g, 0.85, 1); }
+  else if (nome === 'teto') camera(g, 400, 520, 1.1, 0, () => cidade(g, 700, 1));
+  else { g.drawImage(cosmo(), -150, -60); planeta(g, 520, 760, 260); nau(g, 250, 330, 0.8); caca(g, 300, 600, 1.7, -0.35, '#d9692b', '#7fffd0'); }
+  return c;
+}
