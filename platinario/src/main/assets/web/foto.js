@@ -2,6 +2,7 @@
 import { NIVEIS, CW, CH, tela, cobrir, faixaRaridade } from './carta.js';
 import { girar, comBrilho, fundo, lim } from './anim.js';
 import { sorteio } from './cenas.js';
+import { acaoDe } from './elenco.js';
 export const DURA = 6;
 const AW = 706, AH = 652, M = 40, TAU = Math.PI * 2, preparo = new WeakMap();
 /** Lê a foto uma vez: pixels, profundidade estimada e só as partes claras. */
@@ -35,7 +36,11 @@ const CLIMAS = {
   brasas: { calor: 1.3, pulso: 3, pinta(g, t, W, H, n) { const r = sorteio(5); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < n; i++) { const v = 1 + Math.floor(r() * 2), p = (t * v + r()) % 1, x = r() * W + Math.sin(TAU * (t * v + r())) * W * 0.05, s = W * (0.002 + r() ** 3 * 0.008); g.globalAlpha = Math.sin(p * Math.PI) * (0.55 + 0.45 * Math.sin(TAU * (t * 9 + r()))); g.fillStyle = i % 3 ? '#ff8a2b' : '#ffe08a'; g.beginPath(); g.ellipse(x, H * (1.05 - p * 1.1), s, s * 1.7, 0.3, 0, 7); g.fill(); } } },
   chuva: { calor: 0, pulso: 4, raio: true, pinta(g, t, W, H, n) { const r = sorteio(8); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; for (let i = 0; i < n * 2; i++) { const z = 0.4 + r() * 0.6, v = 5 + Math.floor(z * 5), p = (t * v + r()) % 1, x = r() * W * 1.2, y = H * (p * 1.3 - 0.15), l = H * 0.075 * z; g.globalAlpha = 0.16 + z * 0.3; g.strokeStyle = '#cfe6ff'; g.lineWidth = W * 0.0032 * z; g.beginPath(); g.moveTo(x - y * 0.16, y); g.lineTo(x - (y + l) * 0.16, y + l); g.stroke(); } } },
   estrelas: { calor: 0, pulso: 2, pinta(g, t, W, H, n) { const r = sorteio(3); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; for (let i = 0; i < n * 1.4; i++) { const a = r() * TAU, v = 1 + Math.floor(r() * 2), p = (t * v + r()) % 1, d = W * (0.14 + p * p * 0.95), l = W * 0.16 * p * p, x = W / 2 + Math.cos(a) * d, y = H * 0.42 + Math.sin(a) * d; g.globalAlpha = 0.85 * Math.sin(p * Math.PI); g.strokeStyle = i % 4 ? '#e6f4ff' : '#8fc4ff'; g.lineWidth = W * (0.0012 + p * 0.0045); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } } },
+  poeira: { calor: 0, pulso: 2, pinta(g, t, W, H, n) { const r = sorteio(12); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < n; i++) { const p = (t + r()) % 1, z = r(), x = r() * W + Math.sin(TAU * (t + r())) * W * 0.06, s = W * (0.002 + z ** 4 * 0.016); g.globalAlpha = Math.sin(p * Math.PI) * (0.75 - z * 0.5); g.fillStyle = i % 3 ? '#fff3cf' : '#ffd98a'; g.beginPath(); g.arc(x, r() * H + (0.5 - p) * H * 0.22, s, 0, 7); g.fill(); } } },
 };
+const POR_ACAO = { espada: 'brasas', tiro: 'brasas', luta: 'brasas', corrida: 'chuva', acrobacia: 'chuva', terror: 'chuva', nave: 'estrelas' };
+/** Clima que combina com o jogo. */
+export const climaDe = c => POR_ACAO[acaoDe({ ...c, acao: null })] || 'poeira';
 let carta;
 /** `t` vai de 0 a 1. */
 export function fotoViva(g, W, H, F, c, clima, t) {

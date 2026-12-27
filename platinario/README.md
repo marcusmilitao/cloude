@@ -16,6 +16,10 @@ A Sony não oferece API pública de troféus. O app usa os mesmos endereços do 
 - O tempo de jogo é o total até hoje, não até a platina, e só existe para PS4 e PS5.
 - "Dias até a platina" conta do primeiro troféu do jogo base até a platina. DLC fica de fora.
 
+## Foto viva
+
+Animação principal (`foto.js`): a arte oficial do jogo fica como é e ganha profundidade, luz e um clima escolhido pelo título ou gênero.
+
 ## Filme de ação
 
 - Cada jogo recebe uma ação com personagens originais (`elenco.js`), pelo título ou pelo gênero que a Sony informa. A pessoa pode trocar em cada carta.

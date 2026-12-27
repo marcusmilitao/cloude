@@ -99,7 +99,8 @@ function pintar() { destaque(); album(); }
 function tudo() { conta(); pintar(); }
 
 /* Oficina: ver, animar e exportar */
-let modo = 'acao', lado = 'frente', tam = 480, formato = 'gif360', F = null, inicio = 0, tocando = true, viraDe = 0, viraEm = 0, trabalho = null, pedido = 0, aberto = null;
+const filmado = () => modo === 'acao' || modo === 'foto';
+let modo = 'foto', lado = 'frente', tam = 480, formato = 'gif360', F = null, inicio = 0, tocando = true, viraDe = 0, viraEm = 0, trabalho = null, pedido = 0, aberto = null;
 const TAMANHOS = [[360, 'Leve'], [480, 'Médio'], [600, 'Grande']], LADOS = [['frente', 'Frente'], ['verso', 'Verso'], ['ambos', 'Os dois']];
 async function abrir(c) {
   if (atual?.id !== c.id) { soltar(aberto); aberto = null; }
@@ -116,16 +117,16 @@ function abas(id, itens, sel, muda) {
   $(id).replaceChildren(...itens.map(([v, t]) => { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', v === sel); b.disabled = !!trabalho; b.onclick = () => { muda(v); $('recado').textContent = ''; escolhas(); reiniciar(); }; return b; }));
 }
 function escolhas() {
-  abas('modos', [['acao', 'Filme de ação'], ...Object.entries(MODOS).map(([k, m]) => [k, m.nome]), ['carta', 'Parada']], modo, v => { modo = v; });
+  abas('modos', [['foto', 'Foto viva'], ['acao', 'Filme de ação'], ...Object.entries(MODOS).map(([k, m]) => [k, m.nome]), ['carta', 'Parada']], modo, v => { modo = v; });
   if (modo === 'carta') abas('opcoes', LADOS, lado, v => { viraDe = lado === 'verso' ? 1 : 0; lado = v; viraEm = performance.now(); });
-  else if (modo === 'acao') abas('opcoes', [...(video ? [['mp4', 'Vídeo']] : []), ['gif360', 'GIF leve'], ['gif480', 'GIF médio']], formato, v => { formato = v; });
+  else if (filmado()) abas('opcoes', [...(video ? [['mp4', 'Vídeo']] : []), ['gif360', 'GIF leve'], ['gif480', 'GIF médio']], formato, v => { formato = v; });
   else abas('opcoes', TAMANHOS, tam, v => { tam = v; });
   $('estilo').hidden = modo !== 'acao'; for (const k of ['acao', 'clipe', 'semClipe', 'golpe', 'lado']) $(k).disabled = !!trabalho;
   $('porEstilo').hidden = !!atual?.clipe; $('semClipe').hidden = !atual?.clipe; $('clipe').textContent = atual?.clipe ? 'Trocar clipe' : 'Usar meu clipe ou print'; $('ajuste').hidden = !aberto || !atual?.clipe; $('quandoGolpe').hidden = !aberto?.video;
   if (modo === 'acao' && atual) { const auto = acaoDe({ ...atual, acao: null }); $('acao').replaceChildren(...['', ...Object.keys(ACOES)].map(k => new Option(k ? NOMES[k] : `Automático (${NOMES[auto]})`, k))); $('acao').value = atual.acao || ''; }
-  $('dica').textContent = modo === 'acao' ? (formato === 'mp4' ? 'Vídeo de 720 × 960, sem som. Melhor para WhatsApp e redes.' : 'GIF de um filme inteiro é grande e mais travado.' + (video ? ' O vídeo fica mais leve e fluido.' : '')) : modo === 'carta' ? 'Imagem PNG com fundo transparente. Toque na carta para virar.' : `GIF de ${tam} × ${Math.round(tam * 4 / 3)}. Toque na carta para ver de novo.`;
+  $('dica').textContent = filmado() ? (formato === 'mp4' ? 'Vídeo de 720 × 960, sem som. Melhor para WhatsApp e redes.' : 'O GIF é grande e mais travado.' + (video ? ' O vídeo fica mais leve e fluido.' : '')) : modo === 'carta' ? 'Imagem PNG com fundo transparente. Toque na carta para virar.' : `GIF de ${tam} × ${Math.round(tam * 4 / 3)}. Toque na carta para ver de novo.`;
   $('enviar').hidden = !nativo; $('salvar').hidden = !nativo && !baixar; $('salvar').className = nativo ? '' : 'cheio';
-  $('salvar').textContent = nativo ? 'Salvar' : modo === 'carta' ? 'Baixar PNG' : modo === 'acao' && formato === 'mp4' ? 'Baixar vídeo' : 'Baixar GIF';
+  $('salvar').textContent = nativo ? 'Salvar' : modo === 'carta' ? 'Baixar PNG' : filmado() && formato === 'mp4' ? 'Baixar vídeo' : 'Baixar GIF';
   $('acoes').hidden = !!trabalho; $('fazendo').hidden = !trabalho;
 }
 function pintaVisor(t) {
@@ -166,7 +167,7 @@ async function exportar(enviar) {
   const c = atual, meu = trabalho = new AbortController(); $('recado').textContent = ''; $('barra').value = 0; escolhas();
   let texto = '';
   try {
-    const png = modo === 'carta', mp4 = modo === 'acao' && formato === 'mp4', ext = png ? 'png' : mp4 ? 'mp4' : 'gif', b = png ? await gerarPng(c, lado) : mp4 ? await gerarVideo(c, modo, p => { $('barra').value = p; }, meu.signal) : await gerarGif(c, modo, modo === 'acao' ? +formato.slice(3) : tam, p => { $('barra').value = p; }, meu.signal);
+    const png = modo === 'carta', mp4 = filmado() && formato === 'mp4', ext = png ? 'png' : mp4 ? 'mp4' : 'gif', b = png ? await gerarPng(c, lado) : mp4 ? await gerarVideo(c, modo, p => { $('barra').value = p; }, meu.signal) : await gerarGif(c, modo, filmado() ? +formato.slice(3) : tam, p => { $('barra').value = p; }, meu.signal);
     if (meu.signal.aborted) throw new DOMException('', 'AbortError');
     const nome = `platina-${semAcento(c.jogo).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || c.n}-${png ? lado : modo === 'acao' ? c.clipe ? 'clipe' : acaoDe(c) : modo}.${ext}`;
     const peso = (b.size / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' MB';
@@ -174,7 +175,7 @@ async function exportar(enviar) {
       const r = (enviar ? nativo.compartilhar : nativo.salvar).call(nativo, nome, b.type, await base64(b));
       texto = r === 'ok' ? (enviar ? '' : `Salvo em ${mp4 ? 'Filmes' : 'Imagens'}/Platinário (${peso}).`) : 'O celular não conseguiu gravar o arquivo. Veja se há espaço livre.';
     } else { await baixar.save({ filename: nome, data: b }); texto = `Pronto (${peso}).`; }
-  } catch (e) { texto = e.name === 'AbortError' ? 'Cancelado.' : nativo ? modo === 'acao' && formato === 'mp4' ? 'Não deu para gerar o vídeo neste celular. Tente o GIF leve.' : 'Não deu para gerar o arquivo. Tente o tamanho Leve.' : 'O arquivo não foi salvo.'; }
+  } catch (e) { texto = e.name === 'AbortError' ? 'Cancelado.' : nativo ? filmado() && formato === 'mp4' ? 'Não deu para gerar o vídeo neste celular. Tente o GIF leve.' : 'Não deu para gerar o arquivo. Tente o tamanho Leve.' : 'O arquivo não foi salvo.'; }
   finally { trabalho = null; $('recado').textContent = texto; escolhas(); if (F) reiniciar(); }
 }
 $('enviar').onclick = () => exportar(true); $('salvar').onclick = () => exportar(false);

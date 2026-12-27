@@ -8,7 +8,7 @@ const VAZIO = 255;
 /** Gera o GIF; `anda` recebe de 0 a 1 e `sinal` permite cancelar. */
 export async function gerarGif(c, modo, W, anda, sinal) {
   const H = Math.round(W * 4 / 3), F = await faces(c, Math.min(750, Math.round(W * 1.1)));
-  const t = tela(W, H), g = t.getContext('2d', { willReadFrequently: true }), FPS = modo === 'acao' ? 12.5 : 20, n = Math.round(duracao(c, modo) * FPS);
+  const t = tela(W, H), g = t.getContext('2d', { willReadFrequently: true }), FPS = modo === 'acao' || modo === 'foto' ? 12.5 : 20, n = Math.round(duracao(c, modo) * FPS);
   const ler = i => { pintar(g, W, H, F, c, modo, i / n); return g.getImageData(0, 0, W, H).data; };
   // Uma paleta única evita que as cores pisquem entre quadros.
   const amostras = [0.05, 0.3, 0.46, 0.6, 0.72, 0.8, 0.9, 0.97], passo = 5, por = Math.floor(W * H / passo), mix = new Uint8Array(amostras.length * por * 4);

@@ -52,7 +52,6 @@ dialog[open]{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,420px
 .menor{grid-template-columns:repeat(3,minmax(0,1fr))}
 .menor button{font-size:14px;font-weight:400}
 .abas [aria-pressed=true]{background:var(--ink);color:#06282b;border-color:var(--ink);font-weight:600}
-#modos button:first-child{grid-column:1/-1}
 #estilo,#ajuste{display:grid;gap:8px}
 #estilo[hidden],#ajuste[hidden]{display:none}
 .linha{display:flex;align-items:center;gap:12px;color:var(--suave);font-size:15px}

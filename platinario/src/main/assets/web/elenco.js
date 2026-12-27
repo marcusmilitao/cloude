@@ -259,7 +259,7 @@ const TITULOS = [
   [/\bfifa\b|\bfc ?2\d\b|\bpes\b|efootball|pro evolution|rocket league/, 'futebol'],
   [/gran turismo|need for speed|\bf1\b|\bdirt\b|\bwrc\b|crash team racing|wipeout|the crew|driveclub|burnout|assetto|motogp/, 'corrida'],
   [/street fighter|tekken|mortal kombat|injustice|dragon ball|guilty gear|soulcalibur|king of fighters|\bufc\b|\bwwe\b|\bsifu\b|yakuza|like a dragon/, 'luta'],
-  [/no man s sky|squadrons|everspace|gradius|r type|resogun|elite dangerous|chorus/, 'nave'],
+  [/star wars|no man s sky|squadrons|everspace|gradius|r type|resogun|elite dangerous|chorus/, 'nave'],
   [/uncharted|tomb raider|crash bandicoot|ratchet|astro |sackboy|little ?big ?planet|spyro|rayman|sonic|indiana jones|\blego\b|kena|\bstray\b/, 'aventura'],
   [/tetris|puzzle|portal|witness|talos principle|beat saber|guitar hero|rock band/, 'enigma'],
 ];

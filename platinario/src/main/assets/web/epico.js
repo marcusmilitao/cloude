@@ -4,11 +4,12 @@ import { quadro, MODOS, girar, comBrilho, fundo, faiscas, explosao, clarao, lim,
 import { chave } from './acao.js';
 import { ACOES, NATIVAS, acaoDe } from './elenco.js';
 import { sorteio } from './cenas.js';
+import { fotoViva, climaDe, DURA } from './foto.js';
 const VW = 750, VH = 1000, TAU = Math.PI * 2;
 const DURACAO = { ultra: 8.4, muito: 7.4, rara: 6.6, comum: 6 };
 /** Desenha qualquer animação no instante t, de 0 a 1. */
-export const duracao = (c, modo) => modo === 'acao' ? DURACAO[c.nivel] : MODOS[modo].s;
-export const pintar = (g, W, H, F, c, modo, t) => modo === 'acao' ? filme(g, W, H, F, c, t * DURACAO[c.nivel]) : quadro(g, W, H, F, c, modo, t);
+export const duracao = (c, modo) => modo === 'foto' ? DURA : modo === 'acao' ? DURACAO[c.nivel] : MODOS[modo].s;
+export const pintar = (g, W, H, F, c, modo, t) => modo === 'foto' ? fotoViva(g, W, H, F, c, climaDe(c), t) : modo === 'acao' ? filme(g, W, H, F, c, t * DURACAO[c.nivel]) : quadro(g, W, H, F, c, modo, t);
 const io = x => x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2;
 let palco, solto, inteira;
 const limpa = (c, w, h) => { if (!c || c.width !== w || c.height !== h) c = tela(w, h); const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h); return c; };
