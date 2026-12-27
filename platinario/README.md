@@ -24,9 +24,13 @@ Animação principal (`foto.js`): a arte oficial do jogo fica como é e ganha pr
 
 O álbum mostra quantas platinas há em cada nível (Ultrarrara, Muito rara, Rara, Comum). Tocar em um nível filtra as cartas; a ordem "Por raridade" separa o álbum em grupos.
 
+## Lista e álbum
+
+A mesma seleção pode ser vista em lista ou como livro (`livro.js`), com índice, capítulos por raridade, ano ou console e folhas que viram com o dedo, os botões ou as setas.
+
 ## Imagem própria
 
-"Trocar imagem da carta" (`capa.js`) põe uma foto, ou um quadro de vídeo, no lugar da arte oficial. Vale para a carta parada e as animações, com enquadramento e zoom, e fica só no aparelho.
+"Trocar imagem da carta" (`capa.js`) põe uma foto, ou um quadro de vídeo, no lugar da arte oficial. Vale para a carta parada e as animações, com enquadramento feito direto na imagem (`enquadre.js`: um dedo move, dois aproximam), e fica só no aparelho.
 
 ## Ícone
 

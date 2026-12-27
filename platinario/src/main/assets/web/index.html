@@ -28,6 +28,10 @@
     <h2 id="titRaridade">Coleção por raridade</h2>
     <div id="proporcao" aria-hidden="true"></div>
     <div id="niveis" role="group" aria-labelledby="titRaridade"></div>
+    <div id="visoes">
+      <div id="chave" role="group" aria-label="Forma de ver"><button data-visao="lista">Lista</button><button data-visao="album">Álbum</button></div>
+      <select id="capitulos" aria-label="Separar o álbum por"><option value="raridade">Por raridade</option><option value="ano">Por ano</option><option value="console">Por console</option><option value="tudo">Sem separar</option></select>
+    </div>
     <div id="filtros">
       <input id="busca" type="search" placeholder="Buscar jogo" aria-label="Buscar jogo">
       <select id="ordem" aria-label="Ordenar">
@@ -36,6 +40,10 @@
     </div>
     <div id="filtrado" role="status"><p id="resumoNivel"></p><button id="verTodas">Ver todas</button></div>
     <div id="grade"></div>
+    <div id="livro" hidden>
+      <div id="tomo" tabindex="0" role="group" aria-label="Álbum de platinas"></div>
+      <div id="paginas"><button id="antes" aria-label="Página anterior">‹</button><button id="indice">Índice</button><span id="pagina" role="status"></span><button id="depois" aria-label="Próxima página">›</button></div>
+    </div>
     <p id="nada" hidden>Nenhuma carta encontrada.</p>
   </section>
 </main>
@@ -46,13 +54,19 @@
     <div class="abas" id="modos" role="group" aria-label="Formato"></div>
     <div class="abas menor" id="opcoes" role="group" aria-label="Opções"></div>
     <div id="troca">
+      <button id="enquadra">Ajustar na imagem</button>
       <div class="linha"><button id="capa">Trocar imagem da carta</button><button id="semCapa" hidden>Usar a original</button><input id="arquivoCapa" type="file" accept="image/*,video/*" hidden></div>
-      <div id="quadro" hidden><label class="linha" id="porInstante">Momento <input id="instante" type="range" min="0" step="0.1"></label><label class="linha">Lados <input id="qx" type="range" min="0" max="1" step="0.01"></label><label class="linha">Altura <input id="qy" type="range" min="0" max="1" step="0.01"></label><label class="linha">Zoom <input id="qz" type="range" min="1" max="3" step="0.02"></label></div>
     </div>
     <div id="estilo">
       <label class="linha" id="porEstilo">Estilo da ação <select id="acao"></select></label>
+      <button id="enquadraClipe">Ajustar na imagem</button>
       <div class="linha"><button id="clipe">Usar meu clipe ou print</button><button id="semClipe" hidden>Remover</button><input id="arquivo" type="file" accept="video/*,image/*" hidden></div>
-      <div id="ajuste" hidden><label class="linha" id="quandoGolpe">Golpe <input id="golpe" type="range" min="0" step="0.1"></label><label class="linha">Lados <input id="lado" type="range" min="0" max="1" step="0.01"></label><label class="linha">Altura <input id="altura" type="range" min="0" max="1" step="0.01"></label><label class="linha">Zoom <input id="zoom" type="range" min="1" max="3" step="0.02"></label></div>
+    </div>
+    <div id="edicao" hidden>
+      <p id="comoAjustar"></p>
+      <label class="linha" id="porTempo"><span id="nomeTempo"></span><input id="tempo" type="range" min="0" step="0.1"></label>
+      <div class="linha"><button id="menos" aria-label="Afastar">−</button><button id="centro">Centralizar</button><button id="mais" aria-label="Aproximar">+</button></div>
+      <div id="fimEdicao"><button class="cheio" id="pronto">Pronto</button><button id="desistir">Cancelar</button></div>
     </div>
     <p id="dica"></p>
     <div id="acoes"><button class="cheio" id="enviar">Compartilhar</button><button id="salvar">Salvar</button></div>

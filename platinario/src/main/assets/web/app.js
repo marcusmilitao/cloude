@@ -1,10 +1,12 @@
-import { faces, esquecer, data, pct, horas, tela, NIVEIS } from './carta.js';
+import { faces, esquecer, data, pct, horas, tela, NIVEIS, CW, CH, faixaRaridade } from './carta.js';
 import { girar, MODOS, repouso } from './anim.js';
 import { pintar as pintarFilme, duracao } from './epico.js';
 import { ACOES, NOMES, acaoDe } from './elenco.js';
 import { gerarVideo, podeVideo } from './video.js';
 import { vestir, temCapa, trocar, enquadrar, guardarCapa, tirarCapa, esquecerCapas, lerCapas } from './capa.js';
-import { abrirArquivo, recorte, quadroEm, soltar, extrair, guardarClipe, lerClipe, apagarClipe, acaoDeClipe } from './clipe.js';
+import { abrirArquivo, quadroEm, soltar, extrair, guardarClipe, lerClipe, apagarClipe, acaoDeClipe } from './clipe.js';
+import { criarEnquadre } from './enquadre.js';
+import { criarLivro } from './livro.js';
 import { gerarGif, gerarPng } from './gif.js';
 import { sincronizar } from './psn.js';
 import { exemplos } from './exemplos.js';
@@ -76,13 +78,15 @@ $('palco').onpointerleave = () => { mira = 0; };
 $('palco').onclick = $('abrir').onclick = () => abrir(cartas[0]);
 
 /* Álbum */
+async function miniatura(cv, larg, vale = () => true) {
+  const v = cv.vez = (cv.vez || 0) + 1, F = await faces(vestir(cv.carta), Math.round(larg * dpr())); if (v !== cv.vez || !vale()) return;
+  cv.width = F.frente.width; cv.height = F.frente.height; cv.getContext('2d').drawImage(F.frente, 0, 0);
+}
 const visto = new IntersectionObserver(l => l.forEach(async e => {
   const cv = e.target;
   if (!e.isIntersecting) { cv.width = cv.height = 0; cv.feito = 0; return; }
   if (cv.feito) return; cv.feito = 1;
-  const w = Math.round((cv.clientWidth || 160) * dpr()), F = await faces(vestir(cv.carta), w);
-  if (!cv.feito) return;
-  cv.width = F.frente.width; cv.height = F.frente.height; cv.getContext('2d').drawImage(F.frente, 0, 0);
+  miniatura(cv, cv.clientWidth || 160, () => cv.feito);
 }), { rootMargin: '500px' });
 const semAcento = s => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const ordens = { recentes: (a, b) => b.quando - a.quando, raras: (a, b) => (a.platina.taxa ?? 101) - (b.platina.taxa ?? 101), horas: (a, b) => b.segundos - a.segundos, rapidas: (a, b) => (a.quando - a.inicio) - (b.quando - b.inicio), nome: (a, b) => a.jogo.localeCompare(b.jogo, 'pt-BR') };
@@ -102,20 +106,40 @@ function raridades() {
     gemas.append(...Array.from({ length: v.gemas }, () => el('i'))); faixa.append(el('span', v.nome), gemas); faixa.style.background = metal(k);
     conta.append(el('b', n[k]), n[k] && !parte ? 'menos de 1%' : `${parte}% do total`); b.append(faixa, conta, el('small', PARTE[k]));
     b.dataset.nivel = k; b.disabled = !n[k]; b.ariaLabel = `${v.nome}: ${platinas(n[k])}`; b.setAttribute('aria-pressed', nivelSel === k);
-    b.onclick = () => { nivelSel = nivelSel === k ? null : k; album(); }; return b;
+    b.onclick = () => { nivelSel = nivelSel === k ? null : k; album('cartas'); }; return b;
   }));
   if (foco) $('niveis').querySelector(`[data-nivel=${foco}]`)?.focus({ preventScroll: true });
 }
-function album() {
+const rotulo = c => `${c.jogo}, platina ${c.n}, ${pct(c.platina.taxa)} dos jogadores`;
+/* Duas formas de ver a mesma seleção: lista ou livro */
+const VISAO = 'platinario.visao';
+let visao = 'lista', capitulo = 'raridade';
+try { const v = JSON.parse(localStorage.getItem(VISAO)); if (v?.visao === 'album') visao = 'album'; if (['raridade', 'ano', 'console', 'tudo'].includes(v?.capitulo)) capitulo = v.capitulo; } catch { /* começa na lista */ }
+const lembrar = () => { try { localStorage.setItem(VISAO, JSON.stringify({ visao, capitulo })); } catch { /* vale só agora */ } };
+const livro = criarLivro($('tomo'), {
+  pinta: miniatura, rotulo, abrir: c => abrir(c),
+  mudou(p, total, n) { $('pagina').textContent = n > 1 && p + 1 < total ? `${p + 1} e ${p + 2} de ${total}` : `${p + 1} de ${total}`; $('antes').disabled = p === 0; $('depois').disabled = p + n >= total; $('indice').disabled = p === 0; },
+});
+function separar(l) {
+  if (capitulo === 'raridade') return Object.keys(NIVEIS).map(k => ({ nome: NIVEIS[k].nome, fundo: metal(k), cartas: l.filter(c => c.nivel === k) })).filter(x => x.cartas.length);
+  if (capitulo === 'tudo') return [{ nome: 'Todas as platinas', cartas: l }];
+  const g = new Map(); for (const c of l) { const k = capitulo === 'ano' ? String(new Date(c.quando).getFullYear()) : c.plataforma; if (!g.has(k)) g.set(k, []); g.get(k).push(c); }
+  return [...g].sort((a, b) => b[0].localeCompare(a[0], 'pt-BR', { numeric: true })).map(([nome, cartas]) => ({ nome, cartas }));
+}
+function album(onde) {
   raridades();
   const q = semAcento($('busca').value.trim()), ordem = $('ordem').value, l = cartas.filter(c => (!nivelSel || c.nivel === nivelSel) && semAcento(c.jogo).includes(q)).sort(ordens[ordem]);
   visto.disconnect();
   const cartao = c => {
     const b = document.createElement('button'), cv = document.createElement('canvas');
-    cv.carta = c; b.ariaLabel = `${c.jogo}, platina ${c.n}, ${pct(c.platina.taxa)} dos jogadores`; b.onclick = () => abrir(c); b.append(cv); visto.observe(cv); return b;
+    cv.carta = c; b.ariaLabel = rotulo(c); b.onclick = () => abrir(c); b.append(cv); visto.observe(cv); return b;
   };
   // "Por raridade" separa o álbum em grupos, um por nível.
-  $('grade').replaceChildren(...(ordem !== 'raras' ? l.map(cartao) : Object.keys(NIVEIS).flatMap(k => {
+  const emLivro = visao === 'album'; $('grade').hidden = emLivro; $('livro').hidden = !emLivro || !l.length; $('capitulos').hidden = !emLivro; $('capitulos').value = capitulo;
+  for (const b of $('chave').children) b.setAttribute('aria-pressed', b.dataset.visao === visao);
+  if (emLivro) { $('grade').replaceChildren(); if (l.length) { const h = l.reduce((t, c) => t + (c.segundos || 0), 0); livro.montar(separar(l), nivelSel ? NIVEIS[nivelSel].nome : 'Minha coleção', platinas(l.length) + (h ? `, ${horas(h)} de jogo` : ''), onde); } else livro.fechar(); }
+  else livro.fechar();
+  if (!emLivro) $('grade').replaceChildren(...(ordem !== 'raras' ? l.map(cartao) : Object.keys(NIVEIS).flatMap(k => {
     const g = l.filter(c => c.nivel === k); if (!g.length) return [];
     const h = el('h3', NIVEIS[k].nome + ' '); h.append(el('span', g.length)); return [h, ...g.map(cartao)];
   })));
@@ -123,22 +147,26 @@ function album() {
   if (nivelSel) { const s = l.reduce((t, c) => t + (c.segundos || 0), 0); $('resumoNivel').textContent = `${NIVEIS[nivelSel].nome}: ${platinas(l.length)}${s ? `, ${horas(s)} de jogo` : ''}`; }
   $('nada').hidden = l.length > 0;
 }
-$('verTodas').onclick = () => { nivelSel = null; album(); };
-$('busca').oninput = $('ordem').onchange = album;
+$('verTodas').onclick = () => { nivelSel = null; album('indice'); };
+$('busca').oninput = () => album('cartas'); $('ordem').onchange = () => album();
+$('capitulos').onchange = () => { capitulo = $('capitulos').value; lembrar(); album('indice'); };
+for (const b of $('chave').children) b.onclick = () => { if (visao === b.dataset.visao) return; visao = b.dataset.visao; lembrar(); album('indice'); };
+$('antes').onclick = () => livro.virar(-1); $('depois').onclick = () => livro.virar(1); $('indice').onclick = () => livro.ir(0);
+addEventListener('resize', () => { if (visao === 'album') livro.redimensionar(); });
 function pintar() { destaque(); album(); }
 function tudo() { conta(); pintar(); }
 
 /* Oficina: ver, animar e exportar */
-const CORTE = ['lado', 'altura', 'zoom'];
 const filmado = () => modo === 'acao' || modo === 'foto';
 let modo = 'foto', lado = 'frente', tam = 480, formato = 'gif360', F = null, inicio = 0, tocando = true, viraDe = 0, viraEm = 0, trabalho = null, pedido = 0, aberto = null, fonteCapa = null;
 const TAMANHOS = [[360, 'Leve'], [480, 'Médio'], [600, 'Grande']], LADOS = [['frente', 'Frente'], ['verso', 'Verso'], ['ambos', 'Os dois']];
+function medirVisor() { const cv = $('visor'), w = Math.min(720, Math.round(cv.clientWidth * dpr())); cv.width = w; cv.height = Math.round(w * 4 / 3); return w; }
 async function abrir(c) {
   if (atual?.id !== c.id) { soltar(aberto); soltar(fonteCapa); aberto = fonteCapa = null; }
   atual = { ...vestir({ ...c, oficial: 'oficial' in c ? c.oficial : c.arte }), acao: estilos[c.id], clipe: atual?.id === c.id ? atual.clipe : null }; c = atual; F = null; $('tit').textContent = c.jogo; $('recado').textContent = '';
   if (!$('oficina').open) $('oficina').showModal();
   escolhas();
-  const cv = $('visor'), w = Math.min(720, Math.round(cv.clientWidth * dpr())), meu = ++pedido; cv.width = w; cv.height = Math.round(w * 4 / 3);
+  const w = medirVisor(), meu = ++pedido;
   const [f, clipe] = await Promise.all([faces(c, Math.min(900, w)), c.clipe || lerClipe(c.id)]); if (meu !== pedido) return;
   if (clipe) { atual.clipe = clipe; escolhas(); }
   F = f; reiniciar();
@@ -152,12 +180,12 @@ function escolhas() {
   if (modo === 'carta') abas('opcoes', LADOS, lado, v => { viraDe = lado === 'verso' ? 1 : 0; lado = v; viraEm = performance.now(); });
   else if (filmado()) abas('opcoes', [...(video ? [['mp4', 'Vídeo']] : []), ['gif360', 'GIF leve'], ['gif480', 'GIF médio']], formato, v => { formato = v; });
   else abas('opcoes', TAMANHOS, tam, v => { tam = v; });
-  $('estilo').hidden = modo !== 'acao'; const troca = temCapa(atual?.id); $('troca').hidden = modo === 'acao'; $('quadro').hidden = !troca || (modo === 'carta' && lado === 'verso'); $('semCapa').hidden = !troca; $('capa').textContent = troca ? 'Trocar de novo' : 'Trocar imagem da carta'; $('porInstante').hidden = !fonteCapa?.video;
-  if (troca) { $('qx').value = troca.x; $('qy').value = troca.y; $('qz').value = troca.zoom; }
-  for (const k of ['capa', 'semCapa', 'instante', 'qx', 'qy', 'qz', 'acao', 'clipe', 'semClipe', 'golpe', ...CORTE]) $(k).disabled = !!trabalho;
-  $('porEstilo').hidden = !!atual?.clipe; $('semClipe').hidden = !atual?.clipe; $('clipe').textContent = atual?.clipe ? 'Trocar clipe' : 'Usar meu clipe ou print'; $('ajuste').hidden = !aberto || !atual?.clipe; $('quandoGolpe').hidden = !aberto?.video;
+  $('estilo').hidden = modo !== 'acao'; const troca = temCapa(atual?.id); $('troca').hidden = modo === 'acao'; $('enquadra').hidden = !troca; $('enquadraClipe').hidden = !aberto || !atual?.clipe; $('semCapa').hidden = !troca; $('capa').textContent = troca ? 'Trocar de novo' : 'Trocar imagem da carta';
+  for (const k of ['capa', 'semCapa', 'enquadra', 'enquadraClipe', 'acao', 'clipe', 'semClipe']) $(k).disabled = !!trabalho;
+  $('porEstilo').hidden = !!atual?.clipe; $('semClipe').hidden = !atual?.clipe; $('clipe').textContent = atual?.clipe ? 'Trocar clipe' : 'Usar meu clipe ou print';
   if (modo === 'acao' && atual) { const auto = acaoDe({ ...atual, acao: null }); $('acao').replaceChildren(...['', ...Object.keys(ACOES)].map(k => new Option(k ? NOMES[k] : `Automático (${NOMES[auto]})`, k))); $('acao').value = atual.acao || ''; }
   $('dica').textContent = filmado() ? (formato === 'mp4' ? 'Vídeo de 720 × 960, sem som. Melhor para WhatsApp e redes.' : 'O GIF é grande e mais travado.' + (video ? ' O vídeo fica mais leve e fluido.' : '')) : modo === 'carta' ? 'Imagem PNG com fundo transparente. Toque na carta para virar.' : `GIF de ${tam} × ${Math.round(tam * 4 / 3)}. Toque na carta para ver de novo.`;
+  if (modo === 'acao' && atual?.clipe && !aberto) $('dica').textContent += ' Para enquadrar de novo, escolha o clipe outra vez em Trocar clipe.';
   $('enviar').hidden = !nativo; $('salvar').hidden = !nativo && !baixar; $('salvar').className = nativo ? '' : 'cheio';
   $('salvar').textContent = nativo ? 'Salvar' : modo === 'carta' ? 'Baixar PNG' : filmado() && formato === 'mp4' ? 'Baixar vídeo' : 'Baixar GIF';
   $('acoes').hidden = !!trabalho; $('fazendo').hidden = !trabalho;
@@ -170,65 +198,84 @@ function pintaVisor(t) {
   const alvo = lado === 'verso' ? 1 : 0, k = calmo.matches ? 1 : Math.min(1, (performance.now() - viraEm) / 550), p = viraDe + (alvo - viraDe) * (1 - (1 - k) ** 3), a = p * Math.PI;
   girar(g, p < 0.5 ? F.frente : F.verso, W / 2, H / 2, H * 0.93, p < 0.5 ? a : a - Math.PI);
 }
-$('visor').onclick = () => { if (trabalho) return; if (modo === 'carta' && lado !== 'ambos') { viraDe = lado === 'verso' ? 1 : 0; lado = viraDe ? 'frente' : 'verso'; viraEm = performance.now(); escolhas(); if (calmo.matches) pintaVisor(0); } else { inicio = performance.now(); tocando = true; } };
-function fechar() { trabalho?.abort(); pedido++; F = null; $('oficina').close(); }
-$('fechar').onclick = fechar; $('oficina').oncancel = e => { e.preventDefault(); fechar(); };
-window.voltar = () => { if (!$('oficina').open) return false; fechar(); return true; };
+$('visor').onclick = () => { if (trabalho || ed) return; if (modo === 'carta' && lado !== 'ambos') { viraDe = lado === 'verso' ? 1 : 0; lado = viraDe ? 'frente' : 'verso'; viraEm = performance.now(); escolhas(); if (calmo.matches) pintaVisor(0); } else { inicio = performance.now(); tocando = true; } };
+function fechar() { if (ed) desistir(); trabalho?.abort(); pedido++; F = null; $('oficina').close(); }
+$('fechar').onclick = fechar; $('oficina').oncancel = e => { e.preventDefault(); if (ed) desistir(); else fechar(); };
+window.voltar = () => { if (!$('oficina').open) return false; if (ed) desistir(); else fechar(); return true; };
 $('cancelar').onclick = () => trabalho?.abort();
 $('acao').onchange = () => { const v = $('acao').value; atual = { ...atual, acao: v || undefined }; if (v) estilos[atual.id] = v; else delete estilos[atual.id]; try { localStorage.setItem(ESTILOS, JSON.stringify(estilos)); } catch { /* vale só agora */ } $('recado').textContent = ''; escolhas(); reiniciar(); };
-/* Clipe da própria pessoa */
-async function montarClipe(novo) {
-  if (trabalho) return;
-  const id = atual.id, meu = trabalho = new AbortController(); $('recado').textContent = 'Preparando o clipe…'; $('barra').value = 0; escolhas();
-  let texto = '', a = null;
+/* Enquadrar: a pessoa mexe direto na imagem e nada muda na carta até tocar em Pronto */
+let ed = null;
+const areaArte = () => { const cv = $('visor'), k = cv.height * 0.96 / CH, x = (cv.width - CW * k) / 2, y = cv.height * 0.02; return { k, ox: x, oy: y, x: x + 22 * k, y: y + 22 * k, w: 706 * k, h: 650 * k }; };
+const areaEd = () => ed.clipe ? { x: 0, y: 0, w: $('visor').width, h: $('visor').height } : areaArte();
+const enquadre = criarEnquadre($('visor'), areaEd, () => {
+  const cv = $('visor'), g = cv.getContext('2d'), a = areaEd(); g.fillStyle = F?.cor.fundo || '#03211f'; g.fillRect(0, 0, cv.width, cv.height); enquadre.desenhar(g, a);
+  if (ed.clipe || !F) return;
+  g.save(); g.translate(a.ox, a.oy); g.scale(a.k, a.k); g.drawImage(F.vazada, 0, 0, CW, CH); faixaRaridade(g, atual, NIVEIS[atual.nivel].gemas); g.restore();
+});
+/** `arquivo` é a foto ou o vídeo aberto; sem ele, ajusta a imagem já guardada. */
+async function editar(e) {
+  const v = e.arquivo?.video; if (v) await quadroEm(e.arquivo, e.golpe); else e.fonte ||= e.arquivo.foto; e.fonte ||= v;
+  ed = e; tocando = false; $('oficina').classList.add('editando'); $('edicao').hidden = false; $('oficina').scrollTop = 0;
+  $('comoAjustar').textContent = matchMedia('(pointer:coarse)').matches ? 'Arraste a imagem com um dedo para mover. Use dois dedos para aproximar ou afastar.' : 'Arraste a imagem para mover. Use a roda do mouse para aproximar ou afastar.';
+  $('porTempo').hidden = !v; $('nomeTempo').textContent = e.clipe ? 'Momento do golpe' : 'Momento'; if (v) { $('tempo').max = e.arquivo.duracao; $('tempo').value = e.golpe; }
+  $('visor').tabIndex = 0; $('visor').ariaLabel = 'Imagem para enquadrar'; medirVisor(); enquadre.comecar(e); $('visor').focus({ preventScroll: true });
+}
+function sairDaEdicao() { const e = ed; ed = null; enquadre.parar(); $('oficina').classList.remove('editando'); $('edicao').hidden = true; $('visor').removeAttribute('tabindex'); $('visor').removeAttribute('aria-label'); medirVisor(); return e; }
+function desistir() { const e = sairDaEdicao(); if (e.novo) soltar(e.arquivo); $('recado').textContent = ''; escolhas(); reiniciar(); }
+$('desistir').onclick = desistir;
+$('mais').onclick = () => enquadre.aproximar(1.15); $('menos').onclick = () => enquadre.aproximar(1 / 1.15);
+$('centro').onclick = () => { Object.assign(ed, { x: 0.5, y: 0.5, zoom: 1 }); enquadre.pedir(); };
+let buscando = false;
+$('tempo').oninput = async () => {
+  if (!ed) return; const e = ed; e.golpe = +$('tempo').value; if (buscando) return;
+  buscando = true; try { let t; do { t = e.golpe; await quadroEm(e.arquivo, t); if (ed === e) enquadre.pedir(); } while (ed === e && t !== e.golpe); } catch { /* fica no quadro anterior */ } finally { buscando = false; }
+};
+$('pronto').onclick = async () => {
+  const e = sairDaEdicao(), id = atual.id; escolhas();
+  if (e.clipe) { montarClipe(e); return; }
   try {
-    a = novo ? await abrirArquivo(novo) : aberto; if (meu.signal.aborted) throw new DOMException('', 'AbortError');
+    if (e.arquivo) { e.arquivo.golpe = e.golpe; await trocar(id, e.arquivo, { x: e.x, y: e.y, zoom: e.zoom }); if (e.novo) { soltar(fonteCapa); fonteCapa = e.arquivo; } } else enquadrar(id, e.x, e.y, e.zoom);
+  } catch { if (e.novo) soltar(e.arquivo); $('recado').textContent = 'Não consegui usar essa imagem. Tente outra.'; reiniciar(); return; }
+  if (atual.id === id && $('oficina').open) { escolhas(); await repintar(); reiniciar(); }
+  await gravar(id);
+};
+async function escolher(campo, abrirCom) {
+  const f = campo.files[0], id = atual.id; campo.value = ''; if (!f || trabalho || ed) return;
+  $('recado').textContent = 'Abrindo…'; let a = null;
+  try { a = await abrirArquivo(f); if (atual.id !== id || !$('oficina').open || trabalho || ed) { soltar(a); return; } await editar({ arquivo: a, novo: true, golpe: a.golpe, ...abrirCom }); }
+  catch { soltar(a); $('recado').textContent = 'Não consegui abrir esse arquivo. Tente uma foto JPG ou PNG, ou um vídeo MP4.'; }
+}
+
+/* Clipe da própria pessoa */
+async function montarClipe(e) {
+  if (trabalho) return;
+  const id = atual.id, a = e.arquivo, antes = { golpe: a.golpe, lado: a.lado, altura: a.altura, zoom: a.zoom }, meu = trabalho = new AbortController(); $('recado').textContent = 'Preparando o clipe…'; $('barra').value = 0; escolhas();
+  Object.assign(a, { golpe: e.golpe, lado: e.x, altura: e.y, zoom: e.zoom }); let texto = '';
+  try {
     const q = await extrair(a, p => { $('barra').value = p; }, meu.signal);
-    if (novo) { soltar(aberto); aberto = a; $('golpe').max = a.duracao; $('golpe').value = a.golpe; for (const k of CORTE) $(k).value = a[k]; }
+    if (e.novo) { soltar(aberto); aberto = a; }
     if (atual.id === id) atual = { ...atual, clipe: acaoDeClipe(q) };
     await guardarClipe(id, q).catch(() => { texto = 'O clipe vale só agora: faltou espaço para guardar.'; });
-  } catch (e) { if (novo) soltar(a); texto = e.name === 'AbortError' ? 'Cancelado.' : 'Não consegui abrir esse arquivo. Tente um vídeo MP4 ou um print.'; }
+  } catch (x) { if (e.novo) soltar(a); else Object.assign(a, antes); texto = x.name === 'AbortError' ? 'Cancelado.' : 'Não consegui preparar esse clipe. Tente um vídeo MP4 ou um print.'; }
   finally { trabalho = null; $('recado').textContent = texto; if ($('oficina').open) { escolhas(); if (F) reiniciar(); } }
 }
 $('clipe').onclick = () => $('arquivo').click();
-$('arquivo').onchange = () => { const f = $('arquivo').files[0]; $('arquivo').value = ''; if (f) montarClipe(f); };
+$('arquivo').onchange = () => escolher($('arquivo'), { clipe: true, x: 0.5, y: 0.5, zoom: 1 });
+$('enquadraClipe').onclick = () => editar({ clipe: true, arquivo: aberto, golpe: aberto.golpe, x: aberto.lado, y: aberto.altura, zoom: aberto.zoom });
 $('semClipe').onclick = () => { apagarClipe(atual.id); soltar(aberto); aberto = null; atual = { ...atual, clipe: null }; $('recado').textContent = ''; escolhas(); reiniciar(); };
-/** Enquanto o dedo arrasta, mostra o quadro do golpe já recortado; ao soltar, refaz o filme. */
-let buscando = false;
-async function previa() {
-  if (!aberto || trabalho || buscando) return;
-  const a = aberto, cv = $('visor'); tocando = false; for (const k of ['golpe', ...CORTE]) a[k] = +$(k).value;
-  buscando = true; try { if (a.video) await quadroEm(a, a.golpe); } catch { return; } finally { buscando = false; }
-  if (a !== aberto || trabalho || tocando || !$('oficina').open || modo !== 'acao') return;
-  recorte(cv.getContext('2d'), a, cv.width, cv.height); if (a.golpe !== +$('golpe').value) previa();
-}
-for (const k of ['golpe', ...CORTE]) {
-  $(k).oninput = previa;
-  $(k).onchange = async () => { if (!aberto) return; const a = aberto; while (buscando) await new Promise(ok => setTimeout(ok, 20)); if (a !== aberto) return; for (const n of ['golpe', ...CORTE]) a[n] = +$(n).value; montarClipe(); };
-}
 /* Imagem da carta escolhida pela pessoa */
 async function repintar() {
   const c = atual = vestir(atual), cv = $('visor'), meu = ++pedido, f = await faces(c, Math.min(900, cv.width));
   if (meu !== pedido || !$('oficina').open) return; F = f; if (!tocando) pintaVisor(modo === 'carta' ? 0 : repouso[modo]);
 }
 /** Atualiza a miniatura e o destaque sem redesenhar o álbum todo. */
-function espalhar(id) { for (const cv of $('grade').querySelectorAll('canvas')) if (cv.carta.id === id) { visto.unobserve(cv); cv.feito = 0; visto.observe(cv); } if (cartas[0]?.id === id) destaque(); }
+function espalhar(id) { for (const cv of $('grade').querySelectorAll('canvas')) if (cv.carta.id === id) { visto.unobserve(cv); cv.feito = 0; visto.observe(cv); } livro.repintar(id); if (cartas[0]?.id === id) destaque(); }
 const gravar = async id => { try { await guardarCapa(id); $('recado').textContent = 'Imagem guardada nesta carta.'; } catch { $('recado').textContent = 'A imagem vale só agora: faltou espaço para guardar.'; } espalhar(id); };
 $('capa').onclick = () => $('arquivoCapa').click();
-$('arquivoCapa').onchange = async () => {
-  const f = $('arquivoCapa').files[0], id = atual.id; $('arquivoCapa').value = ''; if (!f || trabalho) return;
-  $('recado').textContent = 'Abrindo…'; let a = null;
-  try { a = await abrirArquivo(f); await trocar(id, a); } catch { soltar(a); $('recado').textContent = 'Não consegui abrir esse arquivo. Tente uma foto JPG ou PNG, ou um vídeo MP4.'; return; }
-  if (atual.id === id && $('oficina').open) { soltar(fonteCapa); fonteCapa = a; $('instante').max = a.duracao; $('instante').value = a.golpe; if (lado === 'verso') lado = 'frente'; escolhas(); await repintar(); } else soltar(a);
-  await gravar(id);
-};
+$('arquivoCapa').onchange = () => { if (lado !== 'frente') lado = 'frente'; escolher($('arquivoCapa'), { x: 0.5, y: 0.3, zoom: 1 }); };
+$('enquadra').onclick = () => { const o = temCapa(atual.id); lado = 'frente'; editar({ x: o.x, y: o.y, zoom: o.zoom, ...(fonteCapa?.video ? { arquivo: fonteCapa, golpe: fonteCapa.golpe } : { fonte: o.foto }) }); };
 $('semCapa').onclick = () => { const id = atual.id; tirarCapa(id); soltar(fonteCapa); fonteCapa = null; $('recado').textContent = 'A imagem original voltou.'; escolhas(); repintar(); espalhar(id); };
-let espera = 0;
-for (const k of ['qx', 'qy', 'qz']) {
-  $(k).oninput = () => { cancelAnimationFrame(espera); espera = requestAnimationFrame(() => { enquadrar(atual.id, +$('qx').value, +$('qy').value, +$('qz').value); repintar(); }); };
-  $(k).onchange = () => { cancelAnimationFrame(espera); enquadrar(atual.id, +$('qx').value, +$('qy').value, +$('qz').value); repintar(); gravar(atual.id); };
-}
-$('instante').onchange = async () => { const id = atual.id, o = temCapa(id); if (!fonteCapa || !o) return; fonteCapa.golpe = +$('instante').value; try { await trocar(id, fonteCapa, { x: o.x, y: o.y, zoom: o.zoom }); } catch { return; } await repintar(); gravar(id); };
 const base64 = b => new Promise((ok, nao) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = nao; r.readAsDataURL(b); });
 async function exportar(enviar) {
   if (trabalho) return;
@@ -250,7 +297,7 @@ $('enviar').onclick = () => exportar(true); $('salvar').onclick = () => exportar
 
 function laco(agora) {
   if ($('oficina').open) {
-    if (F && tocando && !trabalho) {
+    if (F && tocando && !trabalho && !ed) {
       const s = modo === 'carta' ? 1 : duracao(atual, modo), p = (agora - inicio) / 1000 / s;
       pintaVisor(Math.max(0, p % 1));
       if (calmo.matches && p >= 1) { tocando = false; pintaVisor(modo === 'carta' ? 0 : repouso[modo]); }
@@ -261,7 +308,7 @@ function laco(agora) {
   requestAnimationFrame(laco);
 }
 let larg = innerWidth;
-addEventListener('resize', () => { if (innerWidth === larg) return; larg = innerWidth; destaque(); if ($('oficina').open && !trabalho) abrir(atual); });
+addEventListener('resize', () => { if (innerWidth === larg) return; larg = innerWidth; destaque(); if (ed) { medirVisor(); enquadre.pedir(); } else if ($('oficina').open && !trabalho) abrir(atual); });
 podeVideo().then(v => { video = !!v; if (video) formato = 'mp4'; if ($('oficina').open) escolhas(); });
 tudo(); requestAnimationFrame(laco);
 lerCapas().then(() => { if (cartas.some(c => temCapa(c.id))) pintar(); });
