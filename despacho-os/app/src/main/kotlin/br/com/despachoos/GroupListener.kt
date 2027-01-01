@@ -58,10 +58,10 @@ class GroupListener : NotificationListenerService() {
             val banco = Banco.de(context)
             val mensagens = estilo?.messages.orEmpty()
             if (mensagens.isNotEmpty()) {
-                for (m in mensagens) criada = receber(banco, grupo, m.person?.name?.toString().orEmpty(), m.text?.toString(), m.timestamp) ?: criada
+                for (m in mensagens) criada = receber(context, banco, grupo, m.person?.name?.toString().orEmpty(), m.text?.toString(), m.timestamp) ?: criada
             } else {
                 val texto = n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras.getCharSequence(Notification.EXTRA_TEXT)
-                criada = receber(banco, grupo, "", texto?.toString(), n.`when`)
+                criada = receber(context, banco, grupo, "", texto?.toString(), n.`when`)
             }
             if (mensagens.none { it.person?.name == SIMULACAO }) { ajustes.ultimaLeitura = System.currentTimeMillis(); ajustes.grupoParecido = "" }
             return criada
@@ -74,13 +74,15 @@ class GroupListener : NotificationListenerService() {
             return tratar(context, NotificationCompat.Builder(context, "simulacao").setSmallIcon(R.drawable.ic_os).setStyle(estilo).build())
         }
 
-        private fun receber(banco: Banco, grupo: String, quem: String, texto: String?, quando: Long): Long? {
+        private fun receber(context: Context, banco: Banco, grupo: String, quem: String, texto: String?, quando: Long): Long? {
             if (texto.isNullOrBlank()) return null
             if (!Leitor.ehComunicado(texto)) return null
             val origem = if (quem == SIMULACAO) "Criada na tela de teste" else "Recebida do grupo"
             val partes = Leitor.separar(texto).ocorrencias
-            if (partes.size < 2) return banco.receber(grupo, quem, texto, quando, origem)
-            return partes.mapNotNull { banco.receber(grupo, quem, it.texto, it.quando ?: quando, origem) }.firstOrNull()
+            val novas = if (partes.size < 2) listOfNotNull(banco.receber(grupo, quem, texto, quando, origem))
+                else partes.mapNotNull { banco.receber(grupo, quem, it.texto, it.quando ?: quando, origem) }
+            if (BuildConfig.LEITURA) novas.forEach { Avisos.mostrar(context, it) }
+            return novas.firstOrNull()
         }
 
         fun permitido(context: Context): Boolean =

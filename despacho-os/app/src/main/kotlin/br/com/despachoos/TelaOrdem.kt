@@ -86,7 +86,8 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
 
     val juntas = remember(o.mensagem) { Leitor.separar(o.mensagem).ocorrencias.size }
     var separando by rememberSaveable { mutableStateOf(false) }
-    val chave = remember { Ajustes(context).chaveRotas }
+    val chave = remember { Ajustes(context).let { if (it.usarRotas) it.chaveRotas else "" } }
+    val acrescimo = remember { Ajustes(context).acrescimo }
     // Só consulta para decidir um despacho; repete apenas se algum dos pontos mudar.
     val consulta = sugestoes?.takeIf { chave.isNotEmpty() && o.situacao == Situacao.NOVA }?.map { Triple(it.equipe.nome, it.de, it.para) }?.sortedBy { it.first }
     val rotas by produceState<Pair<Any, Map<String, Rota>>?>(null, consulta) { if (consulta != null) value = consulta to Rotas.calcular(sugestoes!!, chave) }
@@ -136,11 +137,11 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
                 // Espera a resposta antes de mostrar, para os botões não trocarem de lugar debaixo do dedo.
                 val consultando = consulta != null && rotas?.first != consulta && sugestoes!!.any { it.km != null }
                 if (consultando) { Text("Consultando o trânsito…"); LinearProgressIndicator(Modifier.fillMaxWidth()) }
-                fun minutos(s: Sugestao) = porRota[s.equipe.nome]?.minutos ?: s.km?.let { minutosDeDeslocamento(it, velocidade) }
+                fun minutos(s: Sugestao) = porRota[s.equipe.nome]?.minutos ?: s.km?.let { minutosDeDeslocamento(it, velocidade, acrescimo) }
                 val lista = if (consultando) emptyList() else (sugestoes ?: equipes.map { Sugestao(it, null, false, "", 0) }).sortedBy { if (porRota.isEmpty()) 0 else minutos(it) ?: Int.MAX_VALUE }.filter { enviaMensagem || o.situacao == Situacao.NOVA || it.equipe.nome != o.equipe }
                 val comDistancia = lista.any { it.km != null }
                 if (sugestoes != null && !consultando) Text(
-                    if (comDistancia) (if (porRota.isNotEmpty()) "Da que chega antes para a que demora mais, pelas ruas e com o trânsito de agora (TomTom), a partir da OS de referência de cada equipe. Com ~ é estimativa." else "Da mais próxima para a mais distante, a partir da OS de referência de cada equipe. Tempo e distância pelas ruas são estimados." + if (consulta != null) " O serviço de rotas não respondeu." else "") + if (o.alta) " Prioridade alta fura a fila." else "" else "Ainda não sei quem está mais perto: não localizei o endereço ou falta a posição das equipes.",
+                    if (comDistancia) (if (porRota.isNotEmpty()) "Da que chega antes para a que demora mais, pelas ruas e com o trânsito de agora (TomTom), a partir da OS de referência de cada equipe. Com ~ é estimativa." else "Da mais próxima para a mais distante, a partir da OS de referência de cada equipe. Distância estimada pelas ruas: linha reta mais $acrescimo%." + if (consulta != null) " O serviço de rotas não respondeu." else "") + if (o.alta) " Prioridade alta fura a fila." else "" else "Ainda não sei quem está mais perto: não localizei o endereço ou falta a posição das equipes.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 lista.forEachIndexed { i, s ->
@@ -150,7 +151,7 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
                         Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
                             Text(e.nome + if (i == 0 && s.km != null) (if (porRota.isNotEmpty()) " · chega antes" else " · mais próxima") else "", style = MaterialTheme.typography.titleMedium)
                             val detalhe = if (sugestoes == null) "" else listOf(
-                                (porRota[e.nome]?.let { "${it.minutos} min · ${distancia(it.km)}" } ?: s.km?.let { "~${minutosDeDeslocamento(it, velocidade)} min · ~${distancia(kmPelasRuas(it))}" })?.let { it + if (s.exato) "" else " (endereço aproximado)" }.orEmpty(), s.motivo.ifEmpty { "posição desconhecida" },
+                                (porRota[e.nome]?.let { "${it.minutos} min · ${distancia(it.km)}" } ?: s.km?.let { "~${minutosDeDeslocamento(it, velocidade, acrescimo)} min · ~${distancia(kmPelasRuas(it, acrescimo))}" })?.let { it + if (s.exato) "" else " (endereço aproximado)" }.orEmpty(), s.motivo.ifEmpty { "posição desconhecida" },
                                 if (o.situacao == Situacao.DESPACHADA && o.equipe == e.nome) "equipe atual" else if (s.abertas == 0) "livre" else "entra como aguardando ${s.entra}" + if (s.entra < s.abertas) ", na frente de ${s.abertas - s.entra}" else "",
                             ).filter { it.isNotEmpty() }.joinToString(" · ")
                             if (detalhe.isNotEmpty()) Text(detalhe, style = MaterialTheme.typography.bodySmall)

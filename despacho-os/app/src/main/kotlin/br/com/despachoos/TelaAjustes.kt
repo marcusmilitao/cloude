@@ -1,5 +1,8 @@
 package br.com.despachoos
 
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import android.content.pm.PackageManager
+import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -53,9 +56,14 @@ fun TelaAjustes(voltar: () -> Unit, abrir: (String) -> Unit) {
     val banco = Banco.de(context)
     val ajustes = remember { Ajustes(context) }
     var permitido by remember { mutableStateOf(GroupListener.permitido(context)) }
-    LifecycleResumeEffect(Unit) { permitido = GroupListener.permitido(context); onPauseOrDispose { } }
+    var avisar by remember { mutableStateOf(ajustes.avisarNova) }
+    var podeAvisar by remember { mutableStateOf(Avisos.permitido(context)) }
+    val pedido = rememberLauncherForActivityResult(RequestPermission()) { ok -> podeAvisar = Avisos.permitido(context); if (!ok) Avisos.configuracoes(context) }
+    val pedirAviso = { if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) pedido.launch(Manifest.permission.POST_NOTIFICATIONS) else Avisos.configuracoes(context) }
+    LifecycleResumeEffect(Unit) { permitido = GroupListener.permitido(context); podeAvisar = Avisos.permitido(context); onPauseOrDispose { } }
     var grupo by remember { mutableStateOf(ajustes.grupo) }
     var frase by remember { mutableStateOf(ajustes.frase) }
+    var rotas by remember { mutableStateOf(ajustes.usarRotas) }
     var chave by remember { mutableStateOf(ajustes.chaveRotas) }
     var teste by remember { mutableStateOf("") }
     val escopo = rememberCoroutineScope()
@@ -108,6 +116,20 @@ fun TelaAjustes(voltar: () -> Unit, abrir: (String) -> Unit) {
             if (Build.VERSION.SDK_INT >= 33) {
                 Text("Se aparecer \"Configuração restrita\", abra as informações do app, toque nos três pontos no canto, escolha \"Permitir configurações restritas\" e tente de novo.", style = MaterialTheme.typography.bodyMedium)
                 OutlinedButton({ context.abrirInfoDoApp() }, Modifier.fillMaxWidth()) { Text("Abrir informações do app") }
+            }
+        }
+
+        if (BuildConfig.LEITURA) {
+            Row(Modifier.fillMaxWidth().toggleable(avisar) { avisar = it; ajustes.avisarNova = it; if (it && !podeAvisar) pedirAviso() }, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Avisar com som quando entrar OS", fontWeight = FontWeight.SemiBold)
+                    Text("Prioridade alta aparece por cima da tela e vibra mais.", style = MaterialTheme.typography.bodyMedium)
+                }
+                Switch(avisar, null)
+            }
+            if (avisar && !podeAvisar) {
+                Aviso(Icons.Default.NotificationsOff, "O Android está bloqueando os avisos deste app. A leitura do grupo continua funcionando.")
+                OutlinedButton({ pedirAviso() }, Modifier.fillMaxWidth()) { Text("Permitir avisos") }
             }
         }
 
@@ -170,17 +192,27 @@ fun TelaAjustes(voltar: () -> Unit, abrir: (String) -> Unit) {
         }
 
         Secao("Deslocamento")
-        Text("Velocidade média usada para estimar o tempo até a ocorrência. Aumente ou diminua conforme a prática das equipes.", style = MaterialTheme.typography.bodyMedium)
+        Text("O app mede a distância em linha reta e soma uma porcentagem, porque o caminho pelas ruas é maior. O tempo sai dessa distância e da velocidade média.", style = MaterialTheme.typography.bodyMedium)
+        CampoMinutos("Acréscimo sobre a linha reta (%)", ajustes.acrescimo, Modifier.fillMaxWidth()) { ajustes.acrescimo = it }
         CampoMinutos("Velocidade média (km/h)", ajustes.velocidade, Modifier.fillMaxWidth()) { ajustes.velocidade = it }
-        OutlinedTextField(
-            chave, { chave = it; ajustes.chaveRotas = it; teste = "" }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Chave da TomTom (opcional)") }, visualTransformation = PasswordVisualTransformation(),
-            supportingText = { Text("Com ela, o tempo e os km seguem as ruas e o trânsito de agora. O app envia à TomTom só a posição dos dois endereços.") },
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton({ context.abrirSite("https://developer.tomtom.com/") }) { Text("Criar chave") }
-            OutlinedButton({ teste = "Testando…"; escopo.launch { teste = Rotas.testar(ajustes.chaveRotas) } }, enabled = chave.isNotBlank()) { Text("Testar chave") }
+        Row(Modifier.fillMaxWidth().toggleable(rotas) { rotas = it; ajustes.usarRotas = it }, verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Consultar rota e trânsito na TomTom", fontWeight = FontWeight.SemiBold)
+                Text(if (rotas) "Precisa de internet e de uma chave." else "Desligado: usa só a estimativa acima.", style = MaterialTheme.typography.bodyMedium)
+            }
+            Switch(rotas, null)
         }
-        if (teste.isNotEmpty()) Text(teste)
+        if (rotas) {
+            OutlinedTextField(
+                chave, { chave = it; ajustes.chaveRotas = it; teste = "" }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Chave da TomTom") }, visualTransformation = PasswordVisualTransformation(),
+                supportingText = { Text("Com ela, o tempo e os km seguem as ruas e o trânsito de agora. O app envia à TomTom só a posição dos dois endereços.") },
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton({ context.abrirSite("https://developer.tomtom.com/") }) { Text("Criar chave") }
+                OutlinedButton({ teste = "Testando…"; escopo.launch { teste = Rotas.testar(ajustes.chaveRotas) } }, enabled = chave.isNotBlank()) { Text("Testar chave") }
+            }
+            if (teste.isNotEmpty()) Text(teste)
+        }
 
         Secao("Testar e recuperar")
         OutlinedButton({ abrir("simular") }, Modifier.fillMaxWidth()) { Text("Criar OS de teste") }

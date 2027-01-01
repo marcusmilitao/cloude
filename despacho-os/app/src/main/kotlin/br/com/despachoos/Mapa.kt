@@ -31,6 +31,17 @@ class Mapa(entrada: InputStream?) {
     }
     private val porNome = ruas.groupBy { it.nome }
 
+    /** Trechos de rua para desenhar: cada ponto da numeração ligado ao vizinho mais perto que vem antes na mesma rua. */
+    val tracos: List<Pair<Lugar, Lugar>> by lazy {
+        ruas.flatMap { r ->
+            val pts = pontos(r).filter { it.numero >= 0 }.sortedBy { it.numero }
+            pts.mapIndexedNotNull { i, p ->
+                pts.subList(0, i).filter { p.numero - it.numero in 1..200 }.minByOrNull { it.lugar.km(p.lugar) }?.takeIf { it.lugar.km(p.lugar) < 0.35 }?.let { it.lugar to p.lugar }
+            }
+        }
+    }
+    val nomesDosBairros: List<Pair<String, Lugar>> by lazy { Leitor.bairros.mapNotNull { n -> bairros[norm(n)]?.let { n to it } }.distinctBy { it.second } }
+
     fun localizar(endereco: String, bairro: String = ""): Lugar? {
         COORDENADA.find(endereco.replace("%2C", ",", true))?.let { m ->
             return Lugar(m.groupValues[1].toDouble(), m.groupValues[2].toDouble()).takeIf { it.lat in -30.3..-29.9 && it.lon in -51.35..-51.0 }
@@ -193,13 +204,13 @@ fun sugerirEquipes(alvo: Ordem, equipes: List<Equipe>, ordens: List<Ordem>, mapa
     }.sortedWith(compareBy({ it.km ?: Double.MAX_VALUE }, { it.abertas }))
 }
 
-/** Pelas ruas, o caminho costuma ser cerca de um terço maior que a linha reta. */
-private const val DESVIO = 1.35
+/** Quanto o caminho pelas ruas costuma passar da linha reta, em %. Ajustável em Ajustes. */
+const val ACRESCIMO = 30
 
 /** Distância estimada pelas ruas, para quando não há consulta de rota. */
-fun kmPelasRuas(linhaReta: Double) = linhaReta * DESVIO
+fun kmPelasRuas(linhaReta: Double, acrescimo: Int = ACRESCIMO) = linhaReta * (100 + acrescimo) / 100
 
 /** Minutos estimados de carro, sem considerar o trânsito do momento. */
-fun minutosDeDeslocamento(km: Double, velocidade: Int): Int = Math.ceil(km * DESVIO / velocidade.coerceAtLeast(1) * 60).toInt().coerceAtLeast(1)
+fun minutosDeDeslocamento(km: Double, velocidade: Int, acrescimo: Int = ACRESCIMO): Int = Math.ceil(kmPelasRuas(km, acrescimo) / velocidade.coerceAtLeast(1) * 60).toInt().coerceAtLeast(1)
 
 fun distancia(km: Double): String = if (km < 1) "${(km * 10).toInt().coerceAtLeast(1) * 100} m" else String.format(java.util.Locale("pt", "BR"), "%.1f km", km)

@@ -1,6 +1,7 @@
 package br.com.despachoos
 
 import android.content.Intent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -10,9 +11,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class LinhaDaEquipe(val equipe: String, val fechadas: Int, val media: Long?, val abertas: Int)
 
@@ -66,6 +72,7 @@ fun AbaRelatorio(ordens: List<Ordem>, agora: Long) {
     var de by rememberSaveable { mutableLongStateOf(hoje) }
     var ate by rememberSaveable { mutableLongStateOf(hoje + DIA - 1) }
     var gerado by rememberSaveable { mutableStateOf<Pair<Long, Long>?>(null) }
+    val escopo = rememberCoroutineScope()
     var simuladas by rememberSaveable { mutableStateOf(false) }
     val temSimuladas = ordens.any { it.simulada }
 
@@ -103,9 +110,27 @@ fun AbaRelatorio(ordens: List<Ordem>, agora: Long) {
                 for (e in r.equipes) Linha(e.equipe, "${e.fechadas} fechadas · ${e.abertas} em aberto" + (e.media?.let { " · média ${duracao(it)}" } ?: ""))
             }
         }
+        val noPeriodo = remember(ordens, g, simuladas) { ordens.filter { (simuladas || !it.simulada) && it.situacao != Situacao.CONFERIR && it.criadaEm in g.first..g.second } }
+        var gerando by remember { mutableStateOf(false) }
+        var mapa by remember(noPeriodo) { mutableStateOf<MapaDoPeriodo?>(null) }
+        var falhou by remember(noPeriodo) { mutableStateOf(false) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton({ context.copiar(r.texto(), "Relatório copiado") }, Modifier.weight(1f)) { Text("Copiar") }
             Button({ context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, r.texto()), "Compartilhar relatório")) }, Modifier.weight(1f)) { Text("Compartilhar") }
+        }
+        OutlinedButton({
+            gerando = true; falhou = false
+            escopo.launch {
+                mapa = withContext(Dispatchers.Default) { runCatching { desenharMapa(noPeriodo, r.titulo(), Mapa.de(context)) }.getOrNull() }
+                falhou = mapa == null; gerando = false
+            }
+        }, Modifier.fillMaxWidth(), enabled = !gerando && noPeriodo.isNotEmpty()) {
+            Icon(Icons.Default.Map, null); Spacer(Modifier.width(8.dp)); Text(if (gerando) "Desenhando…" else if (noPeriodo.isEmpty()) "Sem ocorrências para o mapa" else "Gerar mapa das ocorrências")
+        }
+        if (falhou) Aviso(Icons.Default.Warning, "Não localizei nenhum endereço deste período para pôr no mapa.")
+        mapa?.let { m ->
+            Image(m.imagem.asImageBitmap(), "Mapa com ${m.noMapa} ocorrências", Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
+            Button({ context.compartilharMapa(m.imagem) }, Modifier.fillMaxWidth()) { Icon(Icons.Default.Share, null); Spacer(Modifier.width(8.dp)); Text("Compartilhar mapa") }
         }
     }
 }

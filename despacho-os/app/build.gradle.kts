@@ -13,8 +13,8 @@ android {
         applicationId = "br.com.despachoos"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "1.10"
+        versionCode = 12
+        versionName = "1.11"
         // O nome do grupo também fica fora do repositório; vazio, a pessoa escreve em Ajustes.
         buildConfigField("String", "GRUPO", "\"${System.getenv("DESPACHO_GRUPO").orEmpty()}\"")
     }

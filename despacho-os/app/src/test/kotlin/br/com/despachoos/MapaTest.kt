@@ -67,7 +67,7 @@ class MapaTest {
         assertTrue(movida.motivo.startsWith("informada")); assertTrue(movida.km!! > 10)
         assertEquals(1, sugerirEquipes(alvo, listOf(eq[1]), listOf(os(5, "B", "Rua dos Andradas 1", Situacao.DESPACHADA, agora, SIMULACAO)), m, agora).single().abertas)
         assertTrue(sugerirEquipes(Ordem(endereco = "Rua Nenhuma 1"), eq, listOf(campo), m, agora).all { it.km == null })
-        assertEquals("800 m", distancia(0.85)); assertEquals("3,2 km", distancia(3.21)); assertEquals(listOf(1, 17, 33), listOf(minutosDeDeslocamento(0.0, 25), minutosDeDeslocamento(5.0, 25), minutosDeDeslocamento(10.0, 25)))
+        assertEquals("8,2 km", distancia(kmPelasRuas(6.5, 26))); assertEquals(20, minutosDeDeslocamento(6.5, 25, 26)); assertEquals("800 m", distancia(0.85)); assertEquals("3,2 km", distancia(3.21)); assertEquals(listOf(1, 16, 32), listOf(minutosDeDeslocamento(0.0, 25), minutosDeDeslocamento(5.0, 25), minutosDeDeslocamento(10.0, 25)))
         assertEquals("Sarandi, Porto Alegre", r.first { it.equipe.nome == "C" }.origem.replace("Cristal", "Sarandi"))
     }
 

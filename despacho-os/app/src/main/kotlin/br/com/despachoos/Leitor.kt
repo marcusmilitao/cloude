@@ -245,7 +245,7 @@ object Leitor {
         "Esteio", "Glorinha", "Gravataí", "Guaíba", "Montenegro", "Nova Santa Rita", "Novo Hamburgo", "Portão", "Santo Antônio da Patrulha",
         "São Jerônimo", "São Leopoldo", "Sapiranga", "Sapucaia do Sul", "Sapucaia", "Taquara", "Triunfo", "Viamão", "Caxias do Sul", "Osório", "Tramandaí",
     )
-    private val bairros = listOf(
+    internal val bairros = listOf(
         "Aberta dos Morros", "Agronomia", "Anchieta", "Arquipélago", "Auxiliadora", "Azenha", "Bela Vista", "Belém Novo", "Belém Velho",
         "Boa Vista do Sul", "Boa Vista", "Bom Fim", "Bom Jesus", "Camaquã", "Campo Novo", "Cascata", "Cavalhada", "Cel. Aparício Borges",
         "Centro Histórico", "Centro", "Chácara das Pedras", "Chapéu do Sol", "Cidade Baixa", "Coronel Aparício Borges", "Costa e Silva", "Cristal", "Cristo Redentor",

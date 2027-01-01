@@ -331,7 +331,25 @@ class Ajustes(context: Context) {
         get() = p.getInt("velocidade", 25)
         set(v) = p.edit { putInt("velocidade", if (v > 0) v else 25) }
 
-    /** Chave da TomTom, opcional: com ela, tempo e distância consideram as ruas e o trânsito. */
+    /** Aviso com som quando entra OS pelo grupo. */
+    var avisarNova: Boolean
+        get() = p.getBoolean("avisar_nova", true)
+        set(v) = p.edit { putBoolean("avisar_nova", v) }
+    /** O pedido de permissão para avisar aparece sozinho uma única vez. */
+    var pediuAviso: Boolean
+        get() = p.getBoolean("pediu_aviso", false)
+        set(v) = p.edit { putBoolean("pediu_aviso", v) }
+
+    /** Acréscimo sobre a linha reta, em %, para estimar o caminho pelas ruas. */
+    var acrescimo: Int
+        get() = p.getInt("acrescimo", ACRESCIMO)
+        set(v) = p.edit { putInt("acrescimo", v.coerceIn(0, 200)) }
+
+    /** Consulta à TomTom; desligada, o app não usa a internet. */
+    var usarRotas: Boolean
+        get() = p.getBoolean("usar_rotas", false)
+        set(v) = p.edit { putBoolean("usar_rotas", v) }
+    /** Chave da TomTom: só vale com [usarRotas] ligado. */
     var chaveRotas: String
         get() = p.getString("chave_rotas", "")!!
         set(v) = p.edit { putString("chave_rotas", v.trim()) }

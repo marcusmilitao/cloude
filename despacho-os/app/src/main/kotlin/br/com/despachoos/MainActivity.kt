@@ -1,7 +1,9 @@
 package br.com.despachoos
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -10,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,12 +28,15 @@ class MainActivity : ComponentActivity() {
     private val compartilhado = mutableStateOf<String?>(null)
     /** Conversa exportada do WhatsApp direto para o app. */
     private val conversa = mutableStateOf<Uri?>(null)
+    /** OS do aviso em que a pessoa tocou. */
+    private val avisada = mutableStateOf<Long?>(null)
+    private val pedirAviso = registerForActivityResult(RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) receber(intent)
-        setContent { Tema { App(compartilhado.value, conversa.value) { compartilhado.value = null; conversa.value = null } } }
+        setContent { Tema { App(compartilhado.value, conversa.value, avisada.value) { compartilhado.value = null; conversa.value = null; avisada.value = null } } }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -43,6 +49,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         Vigia.agendar(this)
+        Avisos.limpar(this)
+        val ajustes = Ajustes(this)
+        if (BuildConfig.LEITURA && Build.VERSION.SDK_INT >= 33 && ajustes.avisarNova && !ajustes.pediuAviso && GroupListener.permitido(this) && !Avisos.permitido(this)) {
+            ajustes.pediuAviso = true; pedirAviso.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
         if (GroupListener.ligado.value) GroupListener.verificar(this)
         else fila.postDelayed({ GroupListener.verificar(applicationContext) }, GroupListener.TOLERANCIA)
     }
@@ -50,6 +61,7 @@ class MainActivity : ComponentActivity() {
     override fun onPause() { fila.removeCallbacksAndMessages(null); super.onPause() }
 
     private fun receber(i: Intent) {
+        i.getLongExtra(Avisos.ORDEM, 0).let { if (it != 0L && Banco.de(this).ordem(it) != null) avisada.value = it }
         if (i.action == Intent.ACTION_SEND || i.action == Intent.ACTION_SEND_MULTIPLE) {
             val arquivo = IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java)
                 ?: IntentCompat.getParcelableArrayListExtra(i, Intent.EXTRA_STREAM, Uri::class.java)?.firstOrNull()
@@ -86,7 +98,7 @@ fun <T> doBanco(chave: Any?, inicial: T, ler: (Banco) -> T): State<T> {
 }
 
 @Composable
-fun App(compartilhado: String?, conversa: Uri?, consumido: () -> Unit) {
+fun App(compartilhado: String?, conversa: Uri?, avisada: Long?, consumido: () -> Unit) {
     // Cada tela é "nome" ou "nome/id"; a última é a visível.
     var pilha by rememberSaveable { mutableStateOf(listOf("inicio")) }
     var rascunho by rememberSaveable { mutableStateOf("") }
@@ -99,6 +111,9 @@ fun App(compartilhado: String?, conversa: Uri?, consumido: () -> Unit) {
     var arquivo by rememberSaveable { mutableStateOf<Uri?>(null) }
     LaunchedEffect(conversa) {
         if (conversa != null) { arquivo = conversa; pilha = listOf("inicio", "recuperar"); consumido() }
+    }
+    LaunchedEffect(avisada) {
+        if (avisada != null) { pilha = listOf("inicio", "ordem/$avisada"); consumido() }
     }
     BackHandler(pilha.size > 1) { voltar() }
 

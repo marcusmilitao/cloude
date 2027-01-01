@@ -173,7 +173,7 @@ class AppTest {
         banco.salvar(Ordem(numero = "P7", endereco = "Av. Manoel Elias 1500 Mário Quintana", bairro = "Mário Quintana"), "x")
         banco.salvar(Ordem(numero = "P8", endereco = "Av. Manoel Elias, 300", bairro = "Mário Quintana", situacao = Situacao.DESPACHADA, equipe = "Equipe 3", despachadaEm = agora - 3_000_000), "x")
         esperar("Novas (1)"); tela.onNodeWithText("P7").performClick(); esperar("mais próxima"); tela.onNodeWithText("Ver equipes e informar posição").performScrollTo(); foto("10-sugestao")
-        tela.onNodeWithText("Equipe 3 · mais próxima", substring = true).assertExists(); tela.onNodeWithText("~4 min · ~1,5 km", substring = true).assertExists()
+        tela.onNodeWithText("Equipe 3 · mais próxima", substring = true).assertExists(); tela.onNodeWithText("~4 min · ~1,4 km", substring = true).assertExists()
         shadowOf(tela.activity).let { while (it.nextStartedActivity != null) Unit }
         tela.onNodeWithText("Ver trajeto da Equipe 3").performScrollTo().performClick()
         val rota = shadowOf(tela.activity).nextStartedActivity.data!!
@@ -313,6 +313,44 @@ class AppTest {
         assertEquals(listOf("X-1", "X-2", "X-3"), banco.ordens().map { it.numero }.sorted())
     }
 
+    @Test fun avisaComSomQuandoEntraOs() {
+        val central = ctx.getSystemService(android.app.NotificationManager::class.java)
+        fun avisos() = central.activeNotifications.map { it.notification }
+        Ajustes(ctx).grupo = "Entrada OS"
+        val baixa = "DESPACHO DE OCORRÊNCIA\nCAD: N-1\nEnd - Rua dos Andradas, 1001 - Centro Histórico\nNome: Fulana de Tal"
+        GroupListener.tratar(ctx, aviso("Entrada OS", 1L to os1, 2L to baixa, 3L to "ok")); GroupListener.tratar(ctx, aviso("Entrada OS", 1L to os1, 2L to baixa))
+        if (!BuildConfig.LEITURA) { assertEquals(0, avisos().size); return }
+        assertEquals(mapOf("os_alta" to 1, "os_nova" to 1), avisos().groupingBy { it.channelId }.eachCount())
+        assertEquals(android.app.NotificationManager.IMPORTANCE_HIGH, central.getNotificationChannel("os_alta").importance)
+        val alta = avisos().single { it.channelId == "os_alta" }; assertEquals("PRIORIDADE ALTA", alta.extras.getString(Notification.EXTRA_TITLE))
+        assertFalse(avisos().any { n -> listOf("Maria", "99876", "Fulana").any { it in n.extras.toString() } })
+        // Tocar no aviso abre a própria OS; o de uma OS já excluída não abre tela vazia.
+        fun tocar(i: Intent) = tela.runOnUiThread { MainActivity::class.java.getDeclaredMethod("onNewIntent", Intent::class.java).apply { isAccessible = true }.invoke(tela.activity, i) }
+        tocar(Intent().putExtra(Avisos.ORDEM, 999L)); esperar("Novas (2)")
+        tocar(shadowOf(alta.contentIntent).savedIntent); esperar("Despachar para"); tela.onNodeWithText("4521").assertExists()
+        Avisos.limpar(ctx); Ajustes(ctx).avisarNova = false
+        GroupListener.tratar(ctx, aviso("Entrada OS", 9L to baixa.replace("N-1", "N-9"))); assertEquals(0, avisos().size); assertEquals(3, banco.ordens().size)
+    }
+
+    @Test fun mapaDasOcorrencias() {
+        org.junit.Assume.assumeFalse("base de ruas não gerada", Mapa.de(ctx).vazio)
+        val agora = System.currentTimeMillis()
+        val l = listOf("Av. Ipiranga, 1200" to "Azenha", "Av. Ipiranga, 1210" to "Azenha", "Rua dos Andradas, 1001" to "Centro Histórico", "Av. Assis Brasil, 3000" to "Cristo Redentor", "Av. Cavalhada, 2500" to "Cavalhada", "Av. Protásio Alves, 5000" to "Petrópolis", "Av. Manoel Elias 1500" to "Mário Quintana", "Rua Que Não Existe Xyzw, 5" to "")
+        l.forEachIndexed { i, (e, b) -> banco.salvar(Ordem(numero = "M$i", endereco = e, bairro = b, criadaEm = agora, prioridade = if (i % 3 == 0) "Alta" else "Baixa", situacao = if (i % 2 == 0) Situacao.CONCLUIDA else Situacao.NOVA, encerradaEm = if (i % 2 == 0) agora else 0), "x") }
+        banco.salvar(Ordem(numero = "V", endereco = "Rua dos Andradas, 1", criadaEm = agora - 90 * 86_400_000L), "x")
+        val m = desenharMapa(banco.ordens().filter { it.numero != "V" }, "Fechamento de 01/01/2027", Mapa.de(ctx))!!
+        assertEquals(7, m.noMapa); assertEquals(1, m.semPosicao)
+        System.getenv("FOTOS")?.let { f -> File(f, "21-mapa.png").outputStream().use { m.imagem.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        assertNull(desenharMapa(listOf(Ordem(endereco = "Rua Que Não Existe Xyzw, 5")), "x", Mapa.de(ctx)))
+        esperar("Novas ("); tela.onNodeWithContentDescription("Abrir relatório").performClick(); esperar("Fechamento do dia"); tela.onNodeWithText("Fechamento do dia").performClick()
+        esperar("Gerar mapa das ocorrências"); tela.onNodeWithText("Gerar mapa das ocorrências").performScrollTo().performClick()
+        tela.waitUntil(15_000) { tela.onAllNodesWithText("Compartilhar mapa").fetchSemanticsNodes().isNotEmpty() }
+        tela.onNodeWithContentDescription("Mapa com 7 ocorrências").assertExists(); tela.onNodeWithText("Compartilhar mapa").performScrollTo(); foto("22-relatorio-mapa")
+        tela.onNodeWithText("Compartilhar mapa").performClick(); tela.waitForIdle()
+        @Suppress("DEPRECATION") val envio = shadowOf(tela.activity).nextStartedActivity.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
+        assertEquals("image/png", envio.type); assertTrue(ctx.contentResolver.openInputStream(envio.clipData!!.getItemAt(0).uri)!!.use { it.readBytes().size } > 10_000)
+    }
+
     @Test fun rotaComTransitoReordena() {
         org.junit.Assume.assumeFalse("base de ruas não gerada", Mapa.de(ctx).vazio)
         val antes = Rotas.buscar; val urls = java.util.Collections.synchronizedList(mutableListOf<String>())
@@ -320,8 +358,11 @@ class AppTest {
         try {
             // A Equipe 1 está mais perto em linha reta, mas presa no trânsito; a Equipe 3 fica sem resposta.
             Rotas.buscar = { u -> urls += u; if ("calculateRoute/-30.1" in u) resposta(900, 8200) else resposta(3000, 4100) }
-            Ajustes(ctx).chaveRotas = "abc"; Ajustes(ctx).equipes = listOf(Equipe("Equipe 1", base = "Sarandi"), Equipe("Equipe 2", base = "Restinga"), Equipe("Equipe 3"))
+            // Chave preenchida, mas consulta desligada: só a estimativa, com a porcentagem escolhida.
+            Ajustes(ctx).chaveRotas = "abc"; assertFalse(Ajustes(ctx).usarRotas); Ajustes(ctx).acrescimo = 26; Ajustes(ctx).equipes = listOf(Equipe("Equipe 1", base = "Sarandi"), Equipe("Equipe 2", base = "Restinga"), Equipe("Equipe 3"))
             banco.salvar(Ordem(numero = "P9", endereco = "Av. Manoel Elias 1500", bairro = "Mário Quintana"), "x")
+            esperar("Novas (1)"); tela.onNodeWithText("P9").performClick(); esperar("Equipe 1 · mais próxima"); esperar("linha reta mais 26%"); assertEquals(0, urls.size)
+            tela.onNodeWithContentDescription("Voltar").performClick(); Ajustes(ctx).usarRotas = true
             esperar("Novas (1)"); tela.onNodeWithText("P9").performClick(); esperar("Equipe 2 · chega antes"); tela.onNodeWithText("Ver equipes e informar posição").performScrollTo(); foto("20-rota")
             tela.onNodeWithText("15 min · 8,2 km", substring = true).assertExists(); tela.onNodeWithText("50 min · 4,1 km", substring = true).assertExists()
             assertEquals("uma consulta por equipe com posição", 2, urls.size); assertTrue(urls.all { it.startsWith("https://api.tomtom.com/routing/1/calculateRoute/-") && it.endsWith("key=abc") })
