@@ -24,7 +24,8 @@ data class Car(val id: String, val name: String, val model: String, val fuel: Fu
     val usesFuel get() = fuel != Fuel.ELECTRIC
 }
 
-data class Climate(val temperature: Int, val minutes: Int, val defrost: Boolean)
+/** Com [air] falso, só liga o motor; temperatura e desembaçador não são enviados. */
+data class Climate(val temperature: Int, val minutes: Int, val defrost: Boolean, val air: Boolean = true)
 data class Place(val latitude: Double, val longitude: Double)
 data class Trip(val time: String?, val km: Double, val minutes: Int, val averageSpeed: Double?, val topSpeed: Int?)
 data class DayTrips(val date: LocalDate, val total: Trip, val trips: List<Trip>)

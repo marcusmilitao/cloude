@@ -4,7 +4,7 @@ App Android para carros Hyundai com Bluelink **no Brasil**, com mais recursos qu
 
 ## O que faz
 
-- **Carro**: trava, portas, vidros, combustível ou carga, autonomia, bateria 12 V, avisos e localização; trancar, destrancar, climatizar, vidros e pisca-alerta
+- **Carro**: trava, portas, vidros, combustível ou carga, autonomia, bateria 12 V, avisos e localização; trancar, destrancar, ligar o motor (com ou sem ar), vidros e pisca-alerta
 - **Câmeras 360°**: tira a foto na hora e mostra frente, traseira, laterais e vista de cima; as fotos ficam só no celular
 - **Avisos**: ficou destrancado ou aberto (com botão Trancar), bateria 12 V fraca, pneus, fluidos, combustível, manutenção
 - **Modo vigia**: avisa se o carro andar ou for ligado

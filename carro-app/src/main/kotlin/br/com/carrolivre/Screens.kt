@@ -159,11 +159,14 @@ private fun CarTab(model: CarModel, auth: Auth) {
         Button({ model.command("Trancando…", "O carro confirmou: trancado.") { lock(it) } }, Modifier.weight(1f).heightIn(min = 56.dp), enabled = free) { Text("Trancar") }
         FilledTonalButton({ confirm = Confirm.UNLOCK }, Modifier.weight(1f).heightIn(min = 56.dp), enabled = free) { Text("Destrancar") }
     }
-    Block("Climatização") {
-        if (s?.climateOn == true) Note("Ligada na última leitura.")
+    Block(if (car.startsEngine) "Motor e ar-condicionado" else "Climatização") {
+        if (s?.climateOn == true) Note(if (car.startsEngine) "Ar ligado na última leitura." else "Ligada na última leitura.")
+        else if (car.startsEngine) Note("Dá a partida à distância por até 10 min, com ou sem o ar.")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton({ model.climateOpen = true }, Modifier.weight(1f), enabled = free) { Text("Ligar") }
-            OutlinedButton({ model.command("Desligando…", "Climatização desligada.") { stopClimate(it) } }, Modifier.weight(1f), enabled = free) { Text("Desligar") }
+            FilledTonalButton({ model.climateOpen = true }, Modifier.weight(1f), enabled = free) { Text(if (car.startsEngine) "Ligar motor" else "Ligar") }
+            OutlinedButton({ model.command("Desligando…", if (car.startsEngine) "Motor desligado." else "Climatização desligada.") { stopClimate(it) } }, Modifier.weight(1f), enabled = free) {
+                Text(if (car.startsEngine) "Desligar motor" else "Desligar")
+            }
         }
     }
     Block("Câmeras 360°") {
@@ -264,25 +267,28 @@ private fun ClimateDialog(model: CarModel, car: Car, auth: Auth) {
     var temperature by remember { mutableFloatStateOf(22f) }
     var minutes by remember { mutableFloatStateOf(10f) }
     var defrost by remember { mutableStateOf(false) }
+    var air by remember { mutableStateOf(true) }
     var name by remember { mutableStateOf<String?>(null) }
     val presets = remember(model.version) { model.settings.presets }
-    val chosen = Climate(temperature.roundToInt(), minutes.roundToInt(), defrost)
-    AlertDialog({ model.climateOpen = false }, title = { Text("Climatizar") }, text = {
+    val chosen = Climate(temperature.roundToInt(), minutes.roundToInt(), defrost, air)
+    AlertDialog({ model.climateOpen = false }, title = { Text(if (car.startsEngine) "Ligar o motor" else "Climatizar") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (car.startsEngine) Text("Isto liga o motor. Nunca use em garagem fechada: o escapamento solta monóxido de carbono, que mata.",
                 color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Medium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (car.startsEngine) Toggle("Ligar o ar junto", null, air) { air = it }
+            if (air) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 presets.forEach { p ->
                     FilterChip(Climate(p.temperature, p.minutes, p.defrost) == chosen,
                         { temperature = p.temperature.toFloat(); minutes = p.minutes.toFloat(); defrost = p.defrost }, { Text(p.name) })
                 }
             }
-            Text("${chosen.temperature} °C")
-            Slider(temperature, { temperature = it }, Modifier.semantics { contentDescription = "Temperatura" }, valueRange = 17f..27f, steps = 9)
+            if (air) Text("${chosen.temperature} °C")
+            if (air) Slider(temperature, { temperature = it }, Modifier.semantics { contentDescription = "Temperatura" }, valueRange = 17f..27f, steps = 9)
             Text("${chosen.minutes} min")
             Slider(minutes, { minutes = it }, Modifier.semantics { contentDescription = "Duração" }, valueRange = 2f..10f, steps = 7)
-            Toggle("Desembaçar", null, defrost) { defrost = it }
-            if (name == null) TextButton({ name = "" }) { Text("Salvar como favorito") }
+            if (air) Toggle("Desembaçar", null, defrost) { defrost = it }
+            if (!air) Unit
+            else if (name == null) TextButton({ name = "" }) { Text("Salvar como favorito") }
             else {
                 Field("Nome do favorito", name.orEmpty()) { name = it.take(20) }
                 TextButton({

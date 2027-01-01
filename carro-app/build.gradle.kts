@@ -12,8 +12,8 @@ android {
         applicationId = "br.com.carrolivre"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
     // Uso pessoal: a versão release é assinada com a chave de debug desta máquina.
     buildTypes { release { signingConfig = signingConfigs.getByName("debug") } }

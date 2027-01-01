@@ -261,12 +261,13 @@ class BluelinkBrazil(
     override fun startClimate(car: Car, climate: Climate) = command(car, "engine") {
         put("action", "start")
         putJsonObject("options") {
-            put("airCtrl", 1)
+            put("airCtrl", if (climate.air) 1 else 0)
             put("heating1", 0)
             putJsonObject("seatHeaterVentCMD") { put("drvSeatOptCmd", 0) }
-            put("defrost", climate.defrost)
+            if (climate.air) put("defrost", climate.defrost)
             put("igniOnDuration", climate.minutes)
         }
+        if (!climate.air) return@command // como no app oficial
         put("hvacType", 1)
         put("tempCode", "%02XH".format(climate.temperature))
         put("unit", "C")

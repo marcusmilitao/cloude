@@ -123,7 +123,8 @@ class CarModel(app: Application) : AndroidViewModel(app) {
 
     fun delete(p: SavedPhoto) { garage.db.remove(p); photo = null; changed() }
 
-    fun startClimate(c: Climate) = command("Ligando a climatização…", "Climatização ligada por até ${c.minutes} min.") { startClimate(it, c) }
+    fun startClimate(c: Climate) = command(if (car?.startsEngine == false) "Ligando a climatização…" else "Ligando o motor…",
+        (if (car?.startsEngine == false) "Climatização ligada" else "Motor ligado") + " por até ${c.minutes} min.") { startClimate(it, c) }
 
     fun guard(on: Boolean) {
         val c = car ?: return

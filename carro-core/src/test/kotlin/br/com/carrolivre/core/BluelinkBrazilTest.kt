@@ -170,6 +170,12 @@ class BluelinkBrazilTest {
         assertEquals(listOf("pin"), paths())
     }
 
+    @Test fun `ligar so o motor nao manda nada do ar`() {
+        client(valid()).startClimate(car, Climate(22, 5, true, air = false))
+        val body = Json.parseToJsonElement(taken().last().body.readUtf8())
+        assertEquals(Json.parseToJsonElement("""{"action":"start","deviceId":"DEVICE","options":{"airCtrl":0,"heating1":0,"seatHeaterVentCMD":{"drvSeatOptCmd":0},"igniOnDuration":5}}"""), body)
+    }
+
     private fun photo() = ok("""{"retCode":"S","resCode":"0000","msgId":"MSG","resMsg":{"scsDetail":
         {"svmImage":"/9j/\r\n4A==","imageSize":[2300,360,500,360,300,350]}}}""")
     private val waiting = """{"retCode":"F","resCode":"5911","resMsg":"No Data Found"}"""

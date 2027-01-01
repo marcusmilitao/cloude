@@ -15,6 +15,7 @@ class DemoCar(private val today: () -> LocalDate = LocalDate::now, private val n
     private var locked = false
     private var windowOpen = true
     private var climate = false
+    private var engine = false
     private var read = now().minusSeconds(26 * 60)
 
     override fun cars() = listOf(Car("demo", "Creta (demonstração)", "Creta", Fuel.COMBUSTION))
@@ -24,8 +25,8 @@ class DemoCar(private val today: () -> LocalDate = LocalDate::now, private val n
     override fun unlock(car: Car) = did { locked = false }
     override fun windows(car: Car, open: Boolean) = did { windowOpen = open }
     override fun flash(car: Car) = did {}
-    override fun startClimate(car: Car, climate: Climate) = did { this.climate = true }
-    override fun stopClimate(car: Car) = did { climate = false }
+    override fun startClimate(car: Car, climate: Climate) = did { engine = true; this.climate = climate.air }
+    override fun stopClimate(car: Car) = did { engine = false; climate = false }
     override fun photo(car: Car) = Photo(DemoCar::class.java.getResourceAsStream("/demo-360.jpg")!!.use { it.readBytes() },
         listOf(2236, 360, 480, 360, 316, 360))
     override fun commandResult(car: Car, id: String) = CommandResult.DONE
@@ -34,7 +35,7 @@ class DemoCar(private val today: () -> LocalDate = LocalDate::now, private val n
 
     private fun snapshot() = Snapshot(buildJsonObject {
         put("Date", DateTimeFormatter.ofPattern("uuuuMMddHHmmss").withZone(ZoneOffset.UTC).format(read))
-        put("DrivingReady", 0)
+        put("DrivingReady", if (engine) 1 else 0)
         node("Drivetrain") {
             put("Odometer", 12480.4)
             node("FuelSystem") { put("FuelLevel", 62); node("DTE") { put("Total", 345); put("Unit", 1) } }
