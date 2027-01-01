@@ -9,8 +9,9 @@ App Android que lê as demandas de um grupo do WhatsApp, cadastra cada uma como 
 - **A conferir**: comunicados sem endereço claro, de fora de Porto Alegre ou com protocolo repetido nunca são descartadas sozinhas
 - **Despacho**: abre o WhatsApp com a OS escrita; quem envia é a pessoa. O envio pendente fica gravado até ser confirmado
 - **Responsável**: cada equipe pode ter um contato, marcado com "@" no fim da mensagem. O WhatsApp só transforma em menção real quando o nome é escolhido na lista dele
-- **Painel por equipe**: uma OS em atendimento e as demais aguardando na fila, concluídas no dia, tempo médio, espera e atendimento (`Tempos.kt`)
-- **Equipe mais próxima**: ordena as equipes pela distância em linha reta até a última OS da fila de cada uma (`Mapa.kt`), com uma base de ruas que vem no app; nenhum endereço sai do celular para isso
+- **Painel por equipe**: uma OS em atendimento e as demais aguardando na fila, com prioridade alta na frente, concluídas no dia, tempo médio, espera e atendimento (`Tempos.kt`)
+- **Equipe mais próxima**: ordena as equipes pela distância em linha reta até a OS de referência de cada uma (a última despachada, ou outra escolhida à mão) (`Mapa.kt`), com uma base de ruas que vem no app; nenhum endereço sai do celular para isso
+- **Deslocamento**: tempo estimado pela distância e pela velocidade média de Ajustes; o trajeto abre no Google Maps
 - **Seleção múltipla**: excluir ou mudar a situação de várias OS
 - **Dados**: SQLite no próprio celular, sem servidor e sem permissão de internet
 

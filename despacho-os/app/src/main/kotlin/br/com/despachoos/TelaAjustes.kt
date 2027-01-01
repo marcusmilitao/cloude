@@ -164,6 +164,10 @@ fun TelaAjustes(voltar: () -> Unit, abrir: (String) -> Unit) {
             CampoMinutos("Atendimento (min)", ajustes.limiteAtendimento, Modifier.weight(1f)) { ajustes.limiteAtendimento = it }
         }
 
+        Secao("Deslocamento")
+        Text("Velocidade média usada para estimar o tempo até a ocorrência. Aumente ou diminua conforme a prática das equipes.", style = MaterialTheme.typography.bodyMedium)
+        CampoMinutos("Velocidade média (km/h)", ajustes.velocidade, Modifier.fillMaxWidth()) { ajustes.velocidade = it }
+
         Secao("Testar e recuperar")
         OutlinedButton({ abrir("simular") }, Modifier.fillMaxWidth()) { Text("Simular mensagem do grupo") }
         OutlinedButton({ abrir("recuperar") }, Modifier.fillMaxWidth()) { Text("Recuperar ocorrências por período") }

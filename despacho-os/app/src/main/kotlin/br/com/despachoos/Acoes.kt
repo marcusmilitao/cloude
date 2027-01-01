@@ -10,6 +10,12 @@ import android.widget.Toast
 
 fun linkMapa(o: Ordem): String = "https://www.google.com/maps/search/?api=1&query=" + Uri.encode(o.enderecoCompleto.replace(Regex("\\([^)]*\\)"), "") + " - RS")
 
+/** Rota de carro no Google Maps, que mostra o caminho e o tempo com o trânsito do momento. */
+fun linkTrajeto(origem: String, o: Ordem): String {
+    fun limpo(t: String) = Uri.encode(t.replace(Regex("\\([^)]*\\)"), "") + " - RS")
+    return "https://www.google.com/maps/dir/?api=1&origin=${limpo(origem)}&destination=${limpo(o.enderecoCompleto)}&travelmode=driving"
+}
+
 /**
  * Mesmo modelo do comunicado recebido, só com os campos preenchidos, mais o mapa.
  * O "@" fica por último porque o WhatsApp só marca a pessoa quando ela é escolhida na lista que abre no cursor, no fim do texto.
@@ -59,6 +65,7 @@ fun Context.enviarParaEquipe(o: Ordem, e: Equipe): Boolean {
 }
 
 fun Context.abrirMapa(o: Ordem) = abrir(Intent(Intent.ACTION_VIEW, Uri.parse(linkMapa(o))))
+fun Context.abrirTrajeto(origem: String, o: Ordem) = abrir(Intent(Intent.ACTION_VIEW, Uri.parse(linkTrajeto(origem, o))))
 fun Context.ligar(t: String) = abrir(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + t.filter { it.isDigit() || it == '+' })))
 fun Context.abrirAcessoNotificacoes() = abrir(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
 fun Context.abrirInfoDoApp() = abrir(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))

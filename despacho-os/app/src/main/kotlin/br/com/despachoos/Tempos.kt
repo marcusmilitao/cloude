@@ -15,14 +15,25 @@ fun Ordem.espera(agora: Long): Long = ((if (iniciadaEm > 0) iniciadaEm else if (
 /** Do início do atendimento até a conclusão; nulo se ainda não chegou a vez dela. */
 fun Ordem.atendimento(agora: Long): Long? = if (iniciadaEm == 0L) null else ((if (encerradaEm > 0) encerradaEm else agora) - iniciadaEm).coerceAtLeast(0)
 
-/** As OS abertas de cada equipe, na ordem: a primeira em atendimento, depois as que aguardam, conforme foram despachadas. */
+/** Prioridade na fila: só alta e acima passam na frente; média e baixa seguem a ordem do despacho. */
+val Ordem.vez get() = minOf(ordemDePrioridade, 2)
+
+/** As OS abertas de cada equipe, na ordem: a que está em atendimento, depois as de prioridade alta e as demais, conforme foram despachadas. */
 fun filas(ordens: List<Ordem>): Map<String, List<Ordem>> = ordens.filter { it.situacao == Situacao.DESPACHADA }
-    .sortedWith(compareBy({ it.iniciadaEm == 0L }, { it.despachadaEm }, { it.id })).groupBy { it.equipe }
+    .sortedWith(compareBy({ it.iniciadaEm == 0L }, { it.vez }, { it.despachadaEm }, { it.id })).groupBy { it.equipe }
 
 /** Lugar de cada OS aberta na fila da equipe: 0 em atendimento, 1 aguardando 1... */
 fun posicoes(ordens: List<Ordem>): Map<Long, Int> = filas(ordens).values.flatMap { f -> f.mapIndexed { i, o -> o.id to i } }.toMap()
 
 fun Ordem.situacaoNaFila(posicao: Int?): String = if (situacao == Situacao.DESPACHADA && (posicao ?: 0) > 0) "Aguardando $posicao" else situacao.nome
+
+internal val Ordem.pesoDeReferencia get() = maxOf(despachadaEm, referenciaEm)
+
+/** A OS aberta da equipe de onde sai o cálculo da mais próxima: a última despachada ou, se for mais recente, a escolhida à mão. */
+fun referencia(fila: List<Ordem>): Ordem? = fila.maxWithOrNull(compareBy({ it.pesoDeReferencia }, { it.id }))
+
+/** A referência de cada equipe. */
+fun referencias(ordens: List<Ordem>): Set<Long> = filas(ordens).values.mapNotNull { referencia(it)?.id }.toSet()
 
 /** "1 + 2 na fila" */
 fun quantidade(abertas: Int): String = if (abertas > 1) "1 + ${abertas - 1} na fila" else "$abertas"

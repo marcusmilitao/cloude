@@ -173,7 +173,11 @@ class AppTest {
         banco.salvar(Ordem(numero = "P7", endereco = "Av. Manoel Elias 1500 Mário Quintana", bairro = "Mário Quintana"), "x")
         banco.salvar(Ordem(numero = "P8", endereco = "Av. Manoel Elias, 300", bairro = "Mário Quintana", situacao = Situacao.DESPACHADA, equipe = "Equipe 3", despachadaEm = agora - 3_000_000), "x")
         esperar("Novas (1)"); tela.onNodeWithText("P7").performClick(); esperar("mais próxima"); tela.onNodeWithText("Ver equipes e informar posição").performScrollTo(); foto("10-sugestao")
-        tela.onNodeWithText("Equipe 3 · mais próxima", substring = true).assertExists()
+        tela.onNodeWithText("Equipe 3 · mais próxima", substring = true).assertExists(); tela.onNodeWithText("~4 min · 1,1 km", substring = true).assertExists()
+        shadowOf(tela.activity).let { while (it.nextStartedActivity != null) Unit }
+        tela.onNodeWithText("Ver trajeto da Equipe 3").performScrollTo().performClick()
+        val rota = shadowOf(tela.activity).nextStartedActivity.data!!
+        assertEquals("Av. Manoel Elias, 300, Mário Quintana, Porto Alegre - RS", rota.getQueryParameter("origin")); assertTrue(rota.getQueryParameter("destination")!!.startsWith("Av. Manoel Elias 1500")); assertEquals("driving", rota.getQueryParameter("travelmode"))
         tela.onNodeWithText("Ver equipes e informar posição").performClick(); esperar("Em atendimento há"); foto("11-equipes")
         tela.onAllNodesWithText("Está agora em")[0].performScrollTo().performTextInput("Av. Manoel Elias 1400")
         tela.onNodeWithContentDescription("Salvar Está agora em").performClick()
@@ -190,7 +194,7 @@ class AppTest {
         esperar("Em atendimento (2)"); tela.onNodeWithText("Em atendimento (2)").performClick(); esperar("Todas: 2 + 1 na fila"); foto("12-por-equipe")
         tela.onNodeWithText("Equipe 3: 0").assertExists(); tela.onNodeWithText("Equipe 1: 1 + 1 na fila").performClick()
         esperar("Em atendimento há 2h10 · passou do prazo"); tela.onNodeWithText("Aguardando 1 · esperando há 37 min").assertExists(); tela.onNodeWithText("K3").assertDoesNotExist()
-        tela.onNodeWithContentDescription("Equipes").performClick(); esperar("Última da fila"); foto("13-painel")
+        tela.onNodeWithContentDescription("Equipes").performClick(); esperar("REFERÊNCIA DE DISTÂNCIA"); foto("13-painel")
         tela.onNodeWithText("Total").assertExists()
     }
 
@@ -242,7 +246,7 @@ class AppTest {
         banco.salvar(Ordem(numero = "R2", endereco = "Rua A, 2"), "x"); banco.salvar(Ordem(numero = "R3", endereco = "Rua A, 3", remetente = SIMULACAO), "x")
         esperar("Novas (2)"); tela.onNodeWithContentDescription("Abrir relatório").performClick(); tela.onNodeWithText("Fechamento do dia").performClick()
         esperar("Fechamento de"); foto("16-relatorio"); tela.onNodeWithText("1 abertas · 1 fechadas · 0 em aberto").assertExists()
-        tela.onNodeWithText("Incluir simulações").performClick(); tela.waitForIdle()
+        tela.onNodeWithText("Incluir simulações (1)").performClick(); tela.waitForIdle()
         tela.onNodeWithText("Copiar").performScrollTo().performClick()
         val c = ctx.getSystemService(android.content.ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.toString()
         assertTrue(c, "Abertas no período: 3\nFechadas no período: 1\nEm aberto no fim: 2" in c)
@@ -255,6 +259,32 @@ class AppTest {
         GroupListener.tratar(ctx, aviso("Entrada OS Nova", 1L to os1)); assertEquals(0, banco.ordens().size); assertEquals("Entrada OS Nova", Ajustes(ctx).grupoParecido)
         GroupListener.tratar(ctx, aviso("Família", 1L to "nome: a\nend: b\ntel: c")); assertEquals("Entrada OS Nova", Ajustes(ctx).grupoParecido)
         GroupListener.tratar(ctx, aviso("Entrada OS", 1L to os1)); assertEquals(1, banco.ordens().size); assertEquals("", Ajustes(ctx).grupoParecido)
+    }
+
+    @Test fun prioridadeAltaFuraAFila() {
+        fun os(n: String, p: String) = banco.salvar(Ordem(numero = n, prioridade = p, endereco = "Rua A, 1"), "x")
+        fun fila() = filas(banco.ordens())["Equipe 1"]!!.map { it.numero }
+        fun mandar(id: Long) { Thread.sleep(3); banco.mudar(listOf(id), Situacao.DESPACHADA, "Equipe 1") }
+        val a = os("A", "Baixa"); mandar(a); mandar(os("B", "Média")); mandar(os("C", "")); mandar(os("D", "ALTA"))
+        assertEquals("fura a fila sem interromper o atendimento", listOf("A", "D", "B", "C"), fila())
+        mandar(os("E", "Alta")); assertEquals("entre altas, vale a ordem do despacho", listOf("A", "D", "E", "B", "C"), fila())
+        banco.mudar(listOf(a), Situacao.CONCLUIDA); assertEquals(listOf("D", "E", "B", "C"), fila())
+        assertEquals(listOf("D"), banco.ordens().filter { it.situacao == Situacao.DESPACHADA && it.iniciadaEm > 0 }.map { it.numero })
+        banco.salvar(banco.ordens().first { it.numero == "C" }.copy(prioridade = "Alta"), "x"); assertEquals("mudou para alta, sobe", listOf("D", "C", "E", "B"), fila())
+    }
+
+    @Test fun etiquetaDeReferencia() {
+        val ids = (1..3).map { banco.salvar(Ordem(numero = "T$it", endereco = "Rua A, $it"), "x") }
+        fun ref() = referencias(banco.ordens()).map { banco.ordem(it)!!.numero }
+        banco.mudar(ids.take(2), Situacao.DESPACHADA, "Equipe 1"); assertEquals(listOf("T2"), ref())
+        esperar("Em atendimento (1)"); tela.onNodeWithText("Em atendimento (1)").performClick(); esperar("REFERÊNCIA DE DISTÂNCIA"); foto("17-referencia"); tela.onAllNodesWithText("REFERÊNCIA DE DISTÂNCIA").assertCountEquals(1)
+        tela.onNodeWithText("T1").performClick(); esperar("Usar como referência de distância"); tela.onNodeWithText("Usar como referência de distância").performClick(); esperar("REFERÊNCIA DE DISTÂNCIA"); foto("18-referencia-os")
+        assertEquals("escolhida à mão", listOf("T1"), ref())
+        banco.importar(banco.exportar()); assertEquals("a cópia guarda a escolha", listOf("T1"), ref())
+        val novos = banco.ordens().associate { it.numero to it.id }; Thread.sleep(5)
+        banco.mudar(listOf(novos["T3"]!!), Situacao.DESPACHADA, "Equipe 1"); assertEquals("novo despacho leva a etiqueta", listOf("T3"), ref())
+        banco.mudar(listOf(novos["T3"]!!), Situacao.CONCLUIDA); assertEquals("encerrada, volta para a escolhida", listOf("T1"), ref())
+        banco.usarComoReferencia(novos["T3"]!!); assertEquals("só vale OS aberta", listOf("T1"), ref())
     }
 
     @Test fun respondeCitando() {

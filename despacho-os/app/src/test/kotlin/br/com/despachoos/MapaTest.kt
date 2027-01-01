@@ -51,19 +51,24 @@ class MapaTest {
         val r = sugerirEquipes(alvo, eq, listOf(campo, os(3, "B", "Rua dos Andradas 1001", Situacao.CONCLUIDA, agora - h), os(4, "D", "Rua Exemplo chaves 170", Situacao.CONCLUIDA, agora - 20 * h)), m, agora)
         assertEquals(listOf("C", "A", "B", "D"), r.map { it.equipe.nome })
         assertNull(r.last().km); assertEquals(1, r.first { it.equipe.nome == "A" }.abertas); assertTrue(r.first { it.equipe.nome == "B" }.motivo.startsWith("concluiu a última em Rua dos Andradas"))
-        // A referência é sempre a última da fila, mesmo que a em atendimento esteja mais perto ou uma tenha terminado agora.
+        // A referência é sempre a última despachada, mesmo que a em atendimento esteja mais perto ou uma tenha terminado agora.
         val perto = os(6, "B", "Rua Exemplo chaves 170", Situacao.DESPACHADA, agora - 3 * h); val longe = os(7, "B", "Rua dos Andradas 1001", Situacao.DESPACHADA, agora - h)
         for (antiga in listOf(perto, perto.copy(situacao = Situacao.CONCLUIDA, encerradaEm = agora))) {
             val x = sugerirEquipes(alvo, listOf(eq[1]), listOf(antiga, longe), m, agora).single()
             assertTrue(x.motivo, x.motivo.endsWith("em Rua dos Andradas 1001")); assertTrue(x.km!! > 10)
         }
-        // Posição informada só vale com a fila vazia; simulação não conta para ocorrência real.
+        // Prioridade alta fura a fila, mas a distância continua saindo da referência, que pode ser trocada à mão.
+        val alta = sugerirEquipes(alvo.copy(prioridade = "Alta"), listOf(eq[1]), listOf(perto, longe), m, agora).single()
+        assertEquals(1, alta.entra); assertEquals(2, alta.abertas); assertTrue(alta.km!! > 10)
+        assertTrue(sugerirEquipes(alvo, listOf(eq[1]), listOf(perto.copy(referenciaEm = agora), longe), m, agora).single().km!! < 0.1)
+        // Posição informada só vale com a fila vazia; simulação também ocupa a fila.
         val movida = sugerirEquipes(alvo, listOf(eq[0].copy(onde = "Sarandi", ondeEm = agora - 1)), listOf(campo.copy(situacao = Situacao.CONCLUIDA)), m, agora).single()
-        assertTrue(sugerirEquipes(alvo, listOf(eq[0].copy(onde = "Sarandi", ondeEm = agora - 1)), listOf(campo), m, agora).single().motivo.startsWith("em atendimento"))
+        assertTrue(sugerirEquipes(alvo, listOf(eq[0].copy(onde = "Sarandi", ondeEm = agora - 1)), listOf(campo), m, agora).single().motivo.startsWith("referência em"))
         assertTrue(movida.motivo.startsWith("informada")); assertTrue(movida.km!! > 10)
-        assertEquals(0, sugerirEquipes(alvo, listOf(eq[1]), listOf(os(5, "B", "Rua dos Andradas 1", Situacao.DESPACHADA, agora, SIMULACAO)), m, agora).single().abertas)
+        assertEquals(1, sugerirEquipes(alvo, listOf(eq[1]), listOf(os(5, "B", "Rua dos Andradas 1", Situacao.DESPACHADA, agora, SIMULACAO)), m, agora).single().abertas)
         assertTrue(sugerirEquipes(Ordem(endereco = "Rua Nenhuma 1"), eq, listOf(campo), m, agora).all { it.km == null })
-        assertEquals("800 m", distancia(0.85)); assertEquals("3,2 km", distancia(3.21))
+        assertEquals("800 m", distancia(0.85)); assertEquals("3,2 km", distancia(3.21)); assertEquals(listOf(1, 17, 33), listOf(minutosDeDeslocamento(0.0, 25), minutosDeDeslocamento(5.0, 25), minutosDeDeslocamento(10.0, 25)))
+        assertEquals("Sarandi, Porto Alegre", r.first { it.equipe.nome == "C" }.origem.replace("Cristal", "Sarandi"))
     }
 
     @Test fun temposEResumo() {

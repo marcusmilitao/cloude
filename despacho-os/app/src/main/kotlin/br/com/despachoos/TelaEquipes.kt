@@ -23,6 +23,7 @@ import kotlinx.coroutines.withContext
 fun TelaEquipes(voltar: () -> Unit, abrir: (Long) -> Unit) {
     val context = LocalContext.current
     val ajustes = remember { Ajustes(context) }
+    val banco = Banco.de(context)
     val escopo = rememberCoroutineScope()
     var equipes by remember { mutableStateOf(ajustes.equipes) }
     val ordens by doBanco(Unit, emptyList<Ordem>()) { it.ordens() }
@@ -50,7 +51,7 @@ fun TelaEquipes(voltar: () -> Unit, abrir: (Long) -> Unit) {
             val resumo = resumos.firstOrNull { it.equipe == e.nome } ?: return@forEachIndexed
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLow)) {
                 Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
-                    OrdensDaEquipe(resumo, agora, abrir)
+                    OrdensDaEquipe(resumo, agora, abrir, banco::usarComoReferencia)
                     CampoLugar("Está agora em", e.onde, e.onde.takeIf { it.isNotBlank() }?.let { "Informado ${haQuanto(e.ondeEm).lowercase()}. Vale por 12 horas, com a fila vazia." } ?: "Opcional, para quando a fila estiver vazia. Rua e número, ou só o bairro.") { t ->
                         if (t.isBlank()) mudar(e.copy(onde = "", ondeEm = 0)) else conferir(t) { mudar(e.copy(onde = t, ondeEm = System.currentTimeMillis())) }
                     }
@@ -60,7 +61,7 @@ fun TelaEquipes(voltar: () -> Unit, abrir: (Long) -> Unit) {
         }
         for (x in resumos.drop(equipes.distinctBy { it.nome }.size)) Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLow)) {
             Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
-                OrdensDaEquipe(x, agora, abrir)
+                OrdensDaEquipe(x, agora, abrir, banco::usarComoReferencia)
                 Text("Esta equipe foi renomeada ou removida em Ajustes.", style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -76,18 +77,20 @@ private fun LinhaDoResumo(nome: String, atende: String, fila: String, hoje: Stri
 }
 
 @Composable
-private fun OrdensDaEquipe(x: Resumo, agora: Long, abrir: (Long) -> Unit) {
+private fun OrdensDaEquipe(x: Resumo, agora: Long, abrir: (Long) -> Unit, referenciar: (Long) -> Unit) {
+    val referencia = referencia(x.fila)?.id
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(x.equipe, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Text(when (x.fila.size) { 0 -> "Livre"; 1 -> "Em atendimento"; else -> "${x.fila.size - 1} na fila" }, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
     }
     x.fila.forEachIndexed { i, o -> OutlinedCard({ abrir(o.id) }, Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
-            if (i > 0 && i == x.fila.lastIndex) Text("Última da fila: a próxima OS parte daqui", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             SeloPrioridade(o)
             Text(o.endereco.ifBlank { o.titulo }, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (o.tipo.isNotBlank()) Text(o.tipo, style = MaterialTheme.typography.bodySmall)
             LinhaDeTempos(o, agora, i)
+            if (o.id == referencia) Box(Modifier.padding(top = 6.dp)) { SeloReferencia() }
+            else TextButton({ referenciar(o.id) }, contentPadding = PaddingValues(0.dp)) { Text("Usar como referência") }
         }
     } }
 }

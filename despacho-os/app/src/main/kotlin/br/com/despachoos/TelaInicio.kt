@@ -80,6 +80,7 @@ fun TelaInicio(abrir: (Long) -> Unit, nova: () -> Unit, ajustes: () -> Unit, equ
             val todas = ordens ?: return@Column
             val filas = remember(todas) { filas(todas) }
             val posicoes = remember(todas) { posicoes(todas) }
+            val referencias = remember(todas) { referencias(todas) }
             if (busca.isBlank()) ScrollableTabRow(if (relatorio) Situacao.entries.size else aba.ordinal, edgePadding = 8.dp) {
                 for (s in Situacao.entries) {
                     val n = if (s == Situacao.DESPACHADA) filas.size else todas.count { it.situacao == s }
@@ -129,7 +130,7 @@ fun TelaInicio(abrir: (Long) -> Unit, nova: () -> Unit, ajustes: () -> Unit, equ
                         if (o.alta) "Prioridade alta: ${lista.count { it.alta }}" else "Demais: ${lista.count { !it.alta }}", Modifier.padding(top = 4.dp, bottom = 10.dp),
                         style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = if (o.alta) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                     )
-                    CartaoOrdem(o, agora, posicoes[o.id], termos.isNotEmpty(), s?.let { o.id in it }) { if (s == null) abrir(o.id) else selecao = if (o.id in s) s - o.id else s + o.id }
+                    CartaoOrdem(o, agora, posicoes[o.id], o.id in referencias, termos.isNotEmpty(), s?.let { o.id in it }) { if (s == null) abrir(o.id) else selecao = if (o.id in s) s - o.id else s + o.id }
                 }
             }
         }
@@ -152,7 +153,7 @@ fun MarcarTodas(marcadas: Int, total: Int, marcar: () -> Unit, desmarcar: () -> 
 }
 
 @Composable
-private fun CartaoOrdem(o: Ordem, agora: Long, posicao: Int?, mostrarSituacao: Boolean, marcada: Boolean?, abrir: () -> Unit) = Card(
+private fun CartaoOrdem(o: Ordem, agora: Long, posicao: Int?, referencia: Boolean, mostrarSituacao: Boolean, marcada: Boolean?, abrir: () -> Unit) = Card(
     onClick = abrir, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLow),
     border = if (o.alta && o.emAberto) BorderStroke(2.dp, MaterialTheme.colorScheme.error) else null,
 ) {
@@ -171,6 +172,7 @@ private fun CartaoOrdem(o: Ordem, agora: Long, posicao: Int?, mostrarSituacao: B
         if (o.servico.isNotBlank() && o.endereco.isNotBlank())
             Text(o.servico, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         LinhaDeTempos(o, agora, posicao)
+        if (referencia) SeloReferencia()
         if (o.simulada) Text("SIMULAÇÃO", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary)
         if (o.equipe.isNotBlank() || mostrarSituacao)
             Text(listOf(o.situacaoNaFila(posicao).takeIf { mostrarSituacao }.orEmpty(), o.equipe).filter { it.isNotBlank() }.joinToString(" · "), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
@@ -183,6 +185,15 @@ private fun CartaoOrdem(o: Ordem, agora: Long, posicao: Int?, mostrarSituacao: B
 fun SeloPrioridade(o: Ordem) {
     if (o.alta) Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError) {
         Text("PRIORIDADE ${o.prioridade.trim().uppercase()}", Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** Marca a OS de onde sai o cálculo da equipe mais próxima. */
+@Composable
+fun SeloReferencia() = Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
+    Row(Modifier.padding(horizontal = 8.dp, vertical = 3.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+        Icon(Icons.Default.LocationOn, null, Modifier.size(14.dp))
+        Text("REFERÊNCIA DE DISTÂNCIA", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
     }
 }
 

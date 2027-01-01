@@ -67,18 +67,21 @@ fun MudarSituacao(quantas: Int, fechar: () -> Unit, escolher: (Situacao, String)
     )
 }
 
+private data class DadosDaOrdem(val ordem: Ordem, val eventos: List<Evento>, val posicao: Int?, val referencia: Boolean)
+
 @Composable
 fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -> Unit, despachar: (Ordem, Equipe) -> Unit) {
     val context = LocalContext.current
     val banco = Banco.de(context)
-    val dados by doBanco<Triple<Ordem, List<Evento>, Int?>?>(id, null) { b -> b.ordem(id)?.let { Triple(it, b.eventos(id), posicoes(b.ordens())[id]) } }
+    val dados by doBanco<DadosDaOrdem?>(id, null) { b -> b.ordem(id)?.let { o -> b.ordens().let { DadosDaOrdem(o, b.eventos(id), posicoes(it)[id], id in referencias(it)) } } }
     var mudando by rememberSaveable { mutableStateOf(false) }
     var cancelando by rememberSaveable { mutableStateOf(false) }
     var excluindo by rememberSaveable { mutableStateOf(false) }
-    val (o, eventos, posicao) = dados ?: return
+    val (o, eventos, posicao, referencia) = dados ?: return
     val agora by agoraMesmo()
     val equipes = remember { Ajustes(context).equipes }
     val enviaMensagem = remember { Ajustes(context).enviarMensagem }
+    val velocidade = remember { Ajustes(context).velocidade }
     val sugestoes by doBanco<List<Sugestao>?>(o, null) { b -> sugerirEquipes(o, equipes, b.ordens(), Mapa.de(context)) }
 
     TelaBase(o.titulo, voltar, {
@@ -87,6 +90,10 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
     }) {
         Text(o.situacaoNaFila(posicao) + if (o.equipe.isNotBlank()) " · ${o.equipe}" else "", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         LinhaDeTempos(o, agora, posicao)
+        if (referencia) {
+            SeloReferencia()
+            Text("A próxima OS mede a distância da ${o.equipe} a partir daqui. Um novo despacho leva a etiqueta; para trocar antes, abra outra OS da equipe.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else if (o.situacao == Situacao.DESPACHADA) OutlinedButton({ banco.usarComoReferencia(id) }) { Icon(Icons.Default.LocationOn, null); Spacer(Modifier.width(8.dp)); Text("Usar como referência de distância") }
         if (o.simulada) Aviso(Icons.Default.Info, "Simulação: não é uma ocorrência real.")
         if (o.situacao == Situacao.CONFERIR) Aviso(Icons.Default.Warning, o.alerta.ifBlank { "Confira os dados antes de despachar." })
         if (o.alta) SeloPrioridade(o) else Campo("Prioridade", o.prioridade)
@@ -117,7 +124,7 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
                 val lista = (sugestoes ?: equipes.map { Sugestao(it, null, false, "", 0) }).filter { enviaMensagem || o.situacao == Situacao.NOVA || it.equipe.nome != o.equipe }
                 val comDistancia = lista.any { it.km != null }
                 if (sugestoes != null) Text(
-                    if (comDistancia) "Da mais próxima para a mais distante, em linha reta, a partir da última OS da fila de cada equipe." else "Ainda não sei quem está mais perto: não localizei o endereço ou falta a posição das equipes.",
+                    if (comDistancia) "Da mais próxima para a mais distante, com tempo estimado de carro e distância em linha reta, a partir da OS de referência de cada equipe." + if (o.alta) " Prioridade alta fura a fila." else "" else "Ainda não sei quem está mais perto: não localizei o endereço ou falta a posição das equipes.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 lista.forEachIndexed { i, s ->
@@ -127,8 +134,8 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
                         Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
                             Text(e.nome + if (i == 0 && s.km != null) " · mais próxima" else "", style = MaterialTheme.typography.titleMedium)
                             val detalhe = if (sugestoes == null) "" else listOf(
-                                s.km?.let { (if (s.exato) "" else "cerca de ") + distancia(it) }.orEmpty(), s.motivo.ifEmpty { "posição desconhecida" },
-                                if (o.situacao == Situacao.DESPACHADA && o.equipe == e.nome) "equipe atual" else if (s.abertas == 0) "livre" else "entra como aguardando ${s.abertas}",
+                                s.km?.let { "~${minutosDeDeslocamento(it, velocidade)} min · " + (if (s.exato) "" else "cerca de ") + distancia(it) }.orEmpty(), s.motivo.ifEmpty { "posição desconhecida" },
+                                if (o.situacao == Situacao.DESPACHADA && o.equipe == e.nome) "equipe atual" else if (s.abertas == 0) "livre" else "entra como aguardando ${s.entra}" + if (s.entra < s.abertas) ", na frente de ${s.abertas - s.entra}" else "",
                             ).filter { it.isNotEmpty() }.joinToString(" · ")
                             if (detalhe.isNotEmpty()) Text(detalhe, style = MaterialTheme.typography.bodySmall)
                         }
@@ -136,6 +143,9 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
                     }
                     if (o.situacao == Situacao.NOVA && (i == 0 || !comDistancia)) Button(enviar, Modifier.fillMaxWidth().heightIn(min = 52.dp), content = conteudo)
                     else OutlinedButton(enviar, Modifier.fillMaxWidth(), content = conteudo)
+                    if (s.origem.isNotEmpty() && o.endereco.isNotBlank()) TextButton({ context.abrirTrajeto(s.origem, o) }) {
+                        Icon(Icons.Default.Directions, null); Spacer(Modifier.width(8.dp)); Text("Ver trajeto da ${e.nome}")
+                    }
                 }
                 TextButton(verEquipes) { Text("Ver equipes e informar posição") }
                 TextButton({ mudando = true }) { Text(if (enviaMensagem) "Mudar situação sem enviar" else "Mudar situação") }

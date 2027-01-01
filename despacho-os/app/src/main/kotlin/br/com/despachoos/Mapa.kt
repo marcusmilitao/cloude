@@ -158,37 +158,45 @@ class Mapa(entrada: InputStream?) {
 }
 
 /** O quanto uma equipe está perto de uma ocorrência e por quê. [km] nulo: não se sabe onde ela está. */
-data class Sugestao(val equipe: Equipe, val km: Double?, val exato: Boolean, val motivo: String, val abertas: Int)
+data class Sugestao(val equipe: Equipe, val km: Double?, val exato: Boolean, val motivo: String, val abertas: Int, val entra: Int = abertas, val origem: String = "")
 
 private const val TURNO = 12 * 3_600_000L
 
 /**
  * Ordena as equipes da mais próxima para a mais distante, em linha reta.
- * A nova OS será atendida depois da última da fila, então a distância sai sempre do endereço dessa última.
+ * A distância sai sempre da OS com a etiqueta de referência (ver [referencia]).
  * Com a fila vazia, vale a posição informada à mão ou a última concluída no turno, o que for mais recente; sem nada, a base.
  */
 fun sugerirEquipes(alvo: Ordem, equipes: List<Equipe>, ordens: List<Ordem>, mapa: Mapa, agora: Long = System.currentTimeMillis()): List<Sugestao> {
     val destino = mapa.localizar(alvo.endereco, alvo.bairro)
-    val validas = ordens.filter { it.id != alvo.id && (alvo.simulada || !it.simulada) }
+    val validas = ordens.filter { it.id != alvo.id }
     val filas = filas(validas)
     return equipes.map { e ->
         val fila = filas[e.nome].orEmpty()
+        val entra = fila.withIndex().count { (i, o) -> i == 0 || o.vez <= alvo.vez }
         val concluida = validas.filter { it.equipe == e.nome && it.situacao == Situacao.CONCLUIDA && agora - it.encerradaEm < TURNO }.maxByOrNull { it.encerradaEm }
         val informada = e.ondeEm.takeIf { e.onde.isNotBlank() && agora - it < TURNO } ?: 0
         fun Ordem.onde() = bairro.ifBlank { endereco }
-        fun Ordem.ponto() = mapa.localizar(endereco, bairro)
+        var origem = ""
+        fun Ordem.ponto(): Lugar? { origem = enderecoCompleto; return mapa.localizar(endereco, bairro) }
+        fun doTexto(t: String): Lugar? { origem = "$t, $PORTO_ALEGRE"; return mapa.localizar(t) }
         val (ponto, motivo) = when {
-            fila.size > 1 -> fila.last().let { it.ponto() to "última da fila em ${it.onde()}" }
-            fila.size == 1 -> fila[0].let { it.ponto() to "em atendimento em ${it.onde()}" }
-            informada > (concluida?.encerradaEm ?: 0) -> mapa.localizar(e.onde) to "informada em ${e.onde}"
+            fila.isNotEmpty() -> referencia(fila)!!.let { it.ponto() to "referência em ${it.onde()}" }
+            informada > (concluida?.encerradaEm ?: 0) -> doTexto(e.onde) to "informada em ${e.onde}"
             concluida != null -> concluida.ponto() to "concluiu a última em ${concluida.onde()}"
-            e.base.isNotBlank() -> mapa.localizar(e.base) to "base em ${e.base}"
+            e.base.isNotBlank() -> doTexto(e.base) to "base em ${e.base}"
             else -> null to ""
         }
         val km = if (destino != null && ponto != null) ponto.km(destino) else null
         val texto = if (ponto == null && motivo.isNotEmpty()) "endereço não localizado: $motivo" else motivo
-        Sugestao(e, km, destino?.exato == true && ponto?.exato == true, texto, fila.size)
+        Sugestao(e, km, destino?.exato == true && ponto?.exato == true, texto, fila.size, entra, origem)
     }.sortedWith(compareBy({ it.km ?: Double.MAX_VALUE }, { it.abertas }))
 }
+
+/** Pelas ruas, o caminho costuma ser cerca de um terço maior que a linha reta. */
+private const val DESVIO = 1.35
+
+/** Minutos estimados de carro, sem considerar o trânsito do momento. */
+fun minutosDeDeslocamento(km: Double, velocidade: Int): Int = Math.ceil(km * DESVIO / velocidade.coerceAtLeast(1) * 60).toInt().coerceAtLeast(1)
 
 fun distancia(km: Double): String = if (km < 1) "${(km * 10).toInt().coerceAtLeast(1) * 100} m" else String.format(java.util.Locale("pt", "BR"), "%.1f km", km)
