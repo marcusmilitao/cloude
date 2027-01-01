@@ -14,7 +14,7 @@ App Android que lê as demandas de um grupo do WhatsApp, cadastra cada uma como 
 - **Deslocamento**: com uma chave da TomTom em Ajustes, tempo e km pelas ruas com o trânsito do momento (`Rotas.kt`); sem ela, estimativa pela velocidade média. O trajeto abre no Google Maps
 - **Mensagens coladas juntas**: cada ocorrência vira uma OS
 - **Seleção múltipla**: excluir ou mudar a situação de várias OS
-- **Dados**: SQLite no próprio celular, sem servidor e sem permissão de internet
+- **Dados**: SQLite no próprio celular, sem servidor. A internet só é usada na consulta opcional de rotas, que envia as coordenadas dos dois pontos
 
 ## Limites
 
