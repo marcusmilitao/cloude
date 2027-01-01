@@ -1,5 +1,7 @@
 package br.com.despachoos
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -19,6 +21,15 @@ fun mensagemParaEquipe(o: Ordem, e: Equipe? = null): String = (listOf((if (o.sim
 
 fun Equipe.marcacao(): String? = responsavel.trim().trimStart('@').ifEmpty { foneWhats(telefone) }.takeIf { it.isNotEmpty() }?.let { "@$it" }
 
+/** Resposta curta para colar citando a mensagem original, que já tem os dados. */
+fun respostaCurta(o: Ordem, e: Equipe, frase: String): String =
+    listOfNotNull(if (o.simulada) "[TESTE, NÃO ATENDER]" else null, listOf(frase.trim(), e.nome).filter { it.isNotEmpty() }.joinToString(": "), e.marcacao()).joinToString(" ")
+
+fun Context.copiar(texto: String, aviso: String) {
+    getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Despacho OS", texto))
+    Toast.makeText(this, aviso, Toast.LENGTH_LONG).show()
+}
+
 /** Número no formato do wa.me. Sem DDD, assume 51. */
 fun foneWhats(t: String): String {
     val d = t.filter { it.isDigit() }.trimStart('0')
@@ -34,10 +45,16 @@ private fun Context.abrir(i: Intent): Boolean =
 
 /** Abre o WhatsApp com a OS escrita. Direto na conversa do responsável, ou com a pessoa escolhendo o grupo da equipe. */
 fun Context.enviarParaEquipe(o: Ordem, e: Equipe): Boolean {
+    val whats = listOf("com.whatsapp", "com.whatsapp.w4b").filter { runCatching { packageManager.getPackageInfo(it, 0) }.isSuccess }
+    if (e.citar) {
+        val abre = whats.firstNotNullOfOrNull { packageManager.getLaunchIntentForPackage(it) }
+        if (abre == null) { Toast.makeText(this, "Não encontrei o WhatsApp neste celular", Toast.LENGTH_LONG).show(); return false }
+        copiar(respostaCurta(o, e, Ajustes(this).frase), "Resposta copiada. No grupo, arraste a mensagem original para o lado e cole.")
+        return abrir(abre)
+    }
     val texto = mensagemParaEquipe(o, e)
     if (!e.noGrupo && e.telefone.isNotBlank()) return abrir(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${foneWhats(e.telefone)}?text=${Uri.encode(texto)}")))
     val envio = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texto)
-    val whats = listOf("com.whatsapp", "com.whatsapp.w4b").filter { runCatching { packageManager.getPackageInfo(it, 0) }.isSuccess }
     return abrir(if (whats.size == 1) envio.setPackage(whats[0]) else Intent.createChooser(envio, "Enviar para ${e.nome}"))
 }
 

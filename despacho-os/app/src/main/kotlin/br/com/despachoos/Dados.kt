@@ -59,8 +59,15 @@ data class Ordem(
 const val SIMULACAO = "Simulação"
 
 data class Evento(val quando: Long, val texto: String)
-/** Quem recebe a OS: no grupo da equipe, marcando o [responsavel], ou na conversa direta dele. */
-data class Equipe(val nome: String, val telefone: String = "", val responsavel: String = "", val noGrupo: Boolean = telefone.isBlank())
+/**
+ * Quem recebe a OS: no grupo da equipe, marcando o [responsavel], ou na conversa direta dele.
+ * [citar]: em vez de mandar a OS, copia uma resposta curta para colar citando a mensagem original.
+ * [base], [onde] e [ondeEm] servem para sugerir a equipe mais próxima.
+ */
+data class Equipe(
+    val nome: String, val telefone: String = "", val responsavel: String = "", val noGrupo: Boolean = telefone.isBlank(),
+    val citar: Boolean = false, val base: String = "", val onde: String = "", val ondeEm: Long = 0,
+)
 
 /** Envio aberto no WhatsApp que ainda não foi confirmado. */
 data class Pendente(val ordem: Long, val equipe: String)
@@ -228,15 +235,20 @@ class Ajustes(context: Context) {
     var equipes: List<Equipe>
         get() = p.getString("equipes", null)?.let { s -> JSONArray(s).let { a -> List(a.length()) { a.getJSONObject(it).run {
                 val fone = getString("telefone")
-                Equipe(getString("nome"), fone, optString("responsavel"), optBoolean("noGrupo", fone.isBlank()))
+                Equipe(getString("nome"), fone, optString("responsavel"), optBoolean("noGrupo", fone.isBlank()), optBoolean("citar"), optString("base"), optString("onde"), optLong("ondeEm"))
             } } } }
             ?: listOf(Equipe("Equipe 1"), Equipe("Equipe 2"), Equipe("Equipe 3"))
-        set(v) = p.edit { putString("equipes", JSONArray(v.map { JSONObject().put("nome", it.nome).put("telefone", it.telefone).put("responsavel", it.responsavel).put("noGrupo", it.noGrupo) }).toString()) }
+        set(v) = p.edit { putString("equipes", JSONArray(v.map { JSONObject().put("nome", it.nome).put("telefone", it.telefone).put("responsavel", it.responsavel).put("noGrupo", it.noGrupo).put("citar", it.citar).put("base", it.base).put("onde", it.onde).put("ondeEm", it.ondeEm) }).toString()) }
 
     /** Gravado antes de abrir o WhatsApp, para a pergunta não se perder se o Android fechar o app. */
     var pendente: Pendente?
         get() = p.getString("pendente", null)?.split('|', limit = 2)?.let { Pendente(it[0].toLong(), it[1]) }
         set(v) = p.edit(commit = true) { if (v == null) remove("pendente") else putString("pendente", "${v.ordem}|${v.equipe}") }
+
+    /** Começo da resposta curta, no modo de responder citando. */
+    var frase: String
+        get() = p.getString("frase", "Favor atender")!!
+        set(v) = p.edit { putString("frase", v) }
 
     var ultimaLeitura: Long
         get() = p.getLong("ultima", 0)

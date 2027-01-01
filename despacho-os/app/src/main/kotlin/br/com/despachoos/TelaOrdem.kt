@@ -66,7 +66,7 @@ fun MudarSituacao(quantas: Int, fechar: () -> Unit, escolher: (Situacao, String)
 }
 
 @Composable
-fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, despachar: (Ordem, Equipe) -> Unit) {
+fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -> Unit, despachar: (Ordem, Equipe) -> Unit) {
     val context = LocalContext.current
     val banco = Banco.de(context)
     val dados by doBanco<Pair<Ordem, List<Evento>>?>(id, null) { b -> b.ordem(id)?.let { it to b.eventos(id) } }
@@ -75,6 +75,7 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, despachar: (Orde
     var excluindo by rememberSaveable { mutableStateOf(false) }
     val (o, eventos) = dados ?: return
     val equipes = remember { Ajustes(context).equipes }
+    val sugestoes by doBanco<List<Sugestao>?>(o, null) { b -> sugerirEquipes(o, equipes, b.ordens(), Mapa.de(context)) }
 
     TelaBase(o.titulo, voltar, {
         IconButton(editar) { Icon(Icons.Default.Edit, "Editar") }
@@ -94,6 +95,7 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, despachar: (Orde
         if (o.telefone.any { it.isDigit() }) FilledTonalButton({ context.ligar(o.telefone) }) { Icon(Icons.Default.Call, null); Spacer(Modifier.width(8.dp)); Text("Ligar") }
         Campo("Descrição", o.servico)
         Campo("Data", o.data)
+        if (o.numero.isNotBlank()) TextButton({ context.copiar(o.numero, "Protocolo copiado. Use na busca do grupo.") }) { Text("Copiar protocolo") }
         Campo("Protocolo Turbina 156", o.protocolo156)
 
         when (o.situacao) {
@@ -107,12 +109,30 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, despachar: (Orde
                         Icon(Icons.Default.Check, null); Spacer(Modifier.width(8.dp)); Text("Marcar como concluída")
                     }
                 Secao(if (o.situacao == Situacao.NOVA) "Despachar para" else "Enviar de novo ou trocar de equipe")
-                for (e in equipes) {
+                val lista = sugestoes ?: equipes.map { Sugestao(it, null, false, "", 0) }
+                val comDistancia = lista.any { it.km != null }
+                if (sugestoes != null) Text(
+                    if (comDistancia) "Da mais próxima para a mais distante, em linha reta." else "Ainda não sei quem está mais perto: não localizei o endereço ou falta a posição das equipes.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                lista.forEachIndexed { i, s ->
+                    val e = s.equipe
                     val enviar = { despachar(o, e) }
-                    val conteudo: @Composable RowScope.() -> Unit = { Icon(Icons.AutoMirrored.Filled.Send, null); Spacer(Modifier.width(8.dp)); Text(e.nome) }
-                    if (o.situacao == Situacao.NOVA) Button(enviar, Modifier.fillMaxWidth().heightIn(min = 52.dp), content = conteudo)
+                    val conteudo: @Composable RowScope.() -> Unit = {
+                        Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
+                            Text(e.nome + if (i == 0 && s.km != null) " · mais próxima" else "", style = MaterialTheme.typography.titleMedium)
+                            val detalhe = if (sugestoes == null) "" else listOf(
+                                s.km?.let { (if (s.exato) "" else "cerca de ") + distancia(it) }.orEmpty(), s.motivo.ifEmpty { "posição desconhecida" },
+                                if (s.emCampo == 0) "livre" else "${s.emCampo} em campo",
+                            ).filter { it.isNotEmpty() }.joinToString(" · ")
+                            if (detalhe.isNotEmpty()) Text(detalhe, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Icon(Icons.AutoMirrored.Filled.Send, null)
+                    }
+                    if (o.situacao == Situacao.NOVA && (i == 0 || !comDistancia)) Button(enviar, Modifier.fillMaxWidth().heightIn(min = 52.dp), content = conteudo)
                     else OutlinedButton(enviar, Modifier.fillMaxWidth(), content = conteudo)
                 }
+                TextButton(verEquipes) { Text("Ver equipes e informar posição") }
                 TextButton({ mudando = true }) { Text("Mudar situação sem enviar") }
                 TextButton({ cancelando = true }) { Text("Cancelar OS") }
             }

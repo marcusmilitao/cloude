@@ -24,7 +24,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TelaInicio(abrir: (Long) -> Unit, nova: () -> Unit, ajustes: () -> Unit) {
+fun TelaInicio(abrir: (Long) -> Unit, nova: () -> Unit, ajustes: () -> Unit, equipes: () -> Unit) {
     val context = LocalContext.current
     val ordens by doBanco<List<Ordem>?>(Unit, null) { it.ordens() }
     var aba by rememberSaveable { mutableStateOf(Situacao.NOVA) }
@@ -42,6 +42,7 @@ fun TelaInicio(abrir: (Long) -> Unit, nova: () -> Unit, ajustes: () -> Unit) {
             val s = selecao
             if (s == null) TopAppBar({ Text("Despacho OS", fontWeight = FontWeight.Bold) }, actions = {
                 if (!ordens.isNullOrEmpty()) IconButton({ selecao = emptyList() }) { Icon(Icons.Default.Checklist, "Selecionar várias") }
+                IconButton(equipes) { Icon(Icons.Default.Groups, "Equipes") }
                 IconButton(ajustes) { Icon(Icons.Default.Settings, "Ajustes") }
             }) else TopAppBar(
                 { Text(if (s.size == 1) "1 marcada" else "${s.size} marcadas") },

@@ -109,11 +109,12 @@ fun App(compartilhado: String?, conversa: Uri?, consumido: () -> Unit) {
         when (tela.substringBefore('/')) {
             "nova" -> TelaEditar(0, rascunho, voltar) { pilha = listOf("inicio", "ordem/$it") }
             "editar" -> TelaEditar(id, "", voltar) { voltar() }
-            "ordem" -> TelaOrdem(id, voltar, { abrir("editar/$id") }, despachar)
+            "ordem" -> TelaOrdem(id, voltar, { abrir("editar/$id") }, { abrir("equipes") }, despachar)
             "ajustes" -> TelaAjustes(voltar) { arquivo = null; abrir(it) }
+            "equipes" -> TelaEquipes(voltar) { abrir("ordem/$it") }
             "simular" -> TelaSimular(voltar) { abrir("ordem/$it") }
             "recuperar" -> TelaRecuperar(arquivo, voltar)
-            else -> TelaInicio({ abrir("ordem/$it") }, { rascunho = ""; abrir("nova") }, { abrir("ajustes") })
+            else -> TelaInicio({ abrir("ordem/$it") }, { rascunho = ""; abrir("nova") }, { abrir("ajustes") }, { abrir("equipes") })
         }
     }
     pendente?.let { p ->

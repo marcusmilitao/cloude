@@ -9,6 +9,7 @@ App Android que lê as demandas de um grupo do WhatsApp, cadastra cada uma como 
 - **A conferir**: comunicados sem endereço claro, de fora de Porto Alegre ou com protocolo repetido nunca são descartadas sozinhas
 - **Despacho**: abre o WhatsApp com a OS escrita; quem envia é a pessoa. O envio pendente fica gravado até ser confirmado
 - **Responsável**: cada equipe pode ter um contato, marcado com "@" no fim da mensagem. O WhatsApp só transforma em menção real quando o nome é escolhido na lista dele
+- **Equipe mais próxima**: ordena as equipes pela distância em linha reta (`Mapa.kt`), com uma base de ruas que vem no app; nenhum endereço sai do celular para isso
 - **Seleção múltipla**: excluir ou mudar a situação de várias OS
 - **Dados**: SQLite no próprio celular, sem servidor e sem permissão de internet
 
@@ -24,5 +25,7 @@ Com JDK 17+ e o Android SDK 35, dentro desta pasta:
     DESPACHO_KEYSTORE=/caminho/despacho.jks DESPACHO_SENHA=... DESPACHO_GRUPO="Nome do grupo" ./gradlew :app:assembleRelease
 
 São dois APKs: `completa` lê o grupo sozinha; `manual` não tem a permissão de notificações, que o Play Protect bloqueia em APKs instalados fora da Play Store.
+
+A base de ruas não fica no repositório. Gere com `python3 ferramentas/gerar_mapa.py` (precisa de `pyarrow`); sem ela o app funciona, mas não sugere equipe. Fonte: [Overture Maps](https://overturemaps.org), com dados do OpenAddresses e do OpenStreetMap (ODbL).
 
 `DESPACHO_GRUPO` é opcional e já deixa o grupo preenchido. A chave não fica no repositório. Use sempre a mesma: com outra, o Android recusa a atualização por cima.

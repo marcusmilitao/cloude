@@ -1,2 +1,3 @@
 *.jks
 *.keystore
+app/src/main/assets/poa.bin

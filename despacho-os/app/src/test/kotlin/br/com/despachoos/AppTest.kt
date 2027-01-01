@@ -76,14 +76,14 @@ class AppTest {
         esperar("Av. Ipiranga"); foto("1-inicio")
         tela.onNodeWithText("Av. Ipiranga", substring = true).performClick()
         esperar("Despachar para"); foto("2-ordem")
-        tela.onNodeWithText("Equipe 1").performScrollTo().performClick()
+        tela.onNodeWithText("Equipe 1", substring = true).performScrollTo().performClick()
         esperar("Você enviou a OS?")
         val i = shadowOf(tela.activity).nextStartedActivity
         assertEquals(Intent.ACTION_VIEW, i.action); assertTrue(i.dataString!!.startsWith("https://wa.me/5551999990000?text=")); assertTrue("Ipiranga" in i.dataString!!)
         assertTrue(mensagemParaEquipe(banco.ordens().first { it.numero == "4521" }).startsWith("*DESPACHO DE OCORRÊNCIA*\n\n*Prioridade:* Alta\n\n*Tipo de ocorrência:* Vistoria técnica\n\n*Protocolo CAD:* 4521"))
         tela.onNodeWithText("Não enviei").performClick(); tela.waitForIdle()
         assertEquals(Situacao.NOVA, banco.ordens().first { it.numero == "4521" }.situacao)
-        tela.onNodeWithText("Equipe 1").performScrollTo().performClick()
+        tela.onNodeWithText("Equipe 1", substring = true).performScrollTo().performClick()
         // O Android fechou o app enquanto a pessoa estava no WhatsApp: a pergunta tem de continuar lá.
         tela.activityRule.scenario.recreate(); esperar("Você enviou a OS?")
         tela.onNodeWithText("Sim, enviei").performClick()
@@ -109,7 +109,7 @@ class AppTest {
         esperar("Despachar para")
         assertEquals(Situacao.NOVA, banco.ordens().single().situacao)
         tela.onNodeWithContentDescription("Voltar").performClick()
-        tela.onNodeWithContentDescription("Ajustes").performClick(); foto("6-ajustes"); tela.onNodeWithText("Adicionar equipe").performScrollTo(); foto("6b-equipes")
+        tela.onNodeWithContentDescription("Ajustes").performClick(); foto("6-ajustes"); tela.onAllNodesWithText("Responder citando a mensagem original")[2].performScrollTo().performClick(); tela.onNodeWithText("Adicionar equipe").performScrollTo(); foto("6b-equipes")
     }
 
     @Test fun compartilharDoWhatsApp() {
@@ -162,6 +162,34 @@ class AppTest {
         // Equipes salvas pelas versões anteriores mantêm o comportamento.
         ctx.getSharedPreferences("ajustes", 0).edit().putString("equipes", """[{"nome":"A","telefone":"519"},{"nome":"B","telefone":""}]""").commit()
         assertEquals(listOf(false, true), Ajustes(ctx).equipes.map { it.noGrupo })
+    }
+
+    @Test fun sugereAMaisProximaNaTela() {
+        org.junit.Assume.assumeFalse("base de ruas não gerada", Mapa.de(ctx).vazio)
+        Ajustes(ctx).equipes = listOf(Equipe("Equipe 1", base = "Restinga"), Equipe("Equipe 2", base = "Sarandi"), Equipe("Equipe 3"))
+        val agora = System.currentTimeMillis()
+        banco.salvar(Ordem(numero = "P7", endereco = "Av. Manoel Elias 1500 Mário Quintana", bairro = "Mário Quintana"), "x")
+        banco.salvar(Ordem(numero = "P8", endereco = "Av. Manoel Elias, 300", bairro = "Mário Quintana", situacao = Situacao.DESPACHADA, equipe = "Equipe 3", despachadaEm = agora - 3_000_000), "x")
+        esperar("Novas (1)"); tela.onNodeWithText("P7").performClick(); esperar("mais próxima"); tela.onNodeWithText("Ver equipes e informar posição").performScrollTo(); foto("10-sugestao")
+        tela.onNodeWithText("Equipe 3 · mais próxima", substring = true).assertExists()
+        tela.onNodeWithText("Ver equipes e informar posição").performClick(); esperar("1 em campo"); foto("11-equipes")
+        tela.onAllNodesWithText("Está agora em")[0].performScrollTo().performTextInput("Av. Manoel Elias 1400")
+        tela.onNodeWithContentDescription("Salvar Está agora em").performClick()
+        tela.waitUntil(5000) { tela.waitForIdle(); Ajustes(ctx).equipes[0].onde.isNotEmpty() }
+        tela.onNodeWithContentDescription("Voltar").performClick(); esperar("Equipe 1 · mais próxima")
+    }
+
+    @Test fun respondeCitando() {
+        val e = Equipe("Equipe 1", "51 99999-0000", "Ana", citar = true)
+        assertEquals("Favor atender: Equipe 1 @Ana", respostaCurta(Ordem(), e, Ajustes(ctx).frase))
+        tela.runOnUiThread { assertFalse(tela.activity.enviarParaEquipe(Ordem(numero = "1"), e)) }
+        shadowOf(ctx.packageManager).installPackage(android.content.pm.PackageInfo().apply { packageName = "com.whatsapp" })
+        val abre = android.content.ComponentName("com.whatsapp", "com.whatsapp.Main")
+        shadowOf(ctx.packageManager).addActivityIfNotPresent(abre)
+        shadowOf(ctx.packageManager).addIntentFilterForActivity(abre, android.content.IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+        tela.runOnUiThread { assertTrue(tela.activity.enviarParaEquipe(Ordem(numero = "1"), e)) }
+        assertEquals("com.whatsapp", shadowOf(tela.activity).nextStartedActivity.component!!.packageName)
+        assertEquals("Favor atender: Equipe 1 @Ana", ctx.getSystemService(android.content.ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.toString())
     }
 
     @Test fun selecionaVarias() {

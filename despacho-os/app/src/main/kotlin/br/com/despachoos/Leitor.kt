@@ -174,6 +174,8 @@ object Leitor {
         return nomes.filter { n.endsWith(" " + norm(it)) && n.dropLast(it.length).any(Char::isDigit) }.maxByOrNull { it.length }
     }
 
+    fun bairro(s: String): String? = bairroNoTexto(s)
+
     private fun nomeDaCidade(s: String): String {
         val n = norm(s)
         if (Regex("(?<!\\p{L})(porto alegre|poa)(?!\\p{L})").containsMatchIn(n)) return PORTO_ALEGRE

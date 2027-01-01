@@ -136,7 +136,7 @@ fun TelaRecuperar(arquivoInicial: Uri?, voltar: () -> Unit) {
                     Button({
                         gravando = true
                         val m = marcadas.sorted().map { lista[it].m }
-                        escopo.launch {
+                        escopo.launch(Dispatchers.Main) {
                             val n = withContext(Dispatchers.IO) { banco.recuperar(Ajustes(context).grupo, m) }
                             marcadas = emptyList(); gravando = false; rodada++
                             feito = if (n == 1) "1 ocorrência cadastrada." else "$n ocorrências cadastradas."

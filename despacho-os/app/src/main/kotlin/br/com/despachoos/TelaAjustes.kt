@@ -42,6 +42,7 @@ fun TelaAjustes(voltar: () -> Unit, abrir: (String) -> Unit) {
     var permitido by remember { mutableStateOf(GroupListener.permitido(context)) }
     LifecycleResumeEffect(Unit) { permitido = GroupListener.permitido(context); onPauseOrDispose { } }
     var grupo by remember { mutableStateOf(ajustes.grupo) }
+    var frase by remember { mutableStateOf(ajustes.frase) }
     var equipes by remember { mutableStateOf(ajustes.equipes) }
     val vistos by doBanco(Unit, emptyList<String>()) { ajustes.gruposVistos }
     var copia by remember { mutableStateOf<JSONObject?>(null) }
@@ -111,13 +112,18 @@ fun TelaAjustes(voltar: () -> Unit, abrir: (String) -> Unit) {
                         label = { Text("WhatsApp do responsável") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(e.noGrupo, { mudar(e.copy(noGrupo = true)) }, { Text("Enviar no grupo") })
-                        FilterChip(!e.noGrupo, { mudar(e.copy(noGrupo = false)) }, { Text("Direto ao responsável") })
+                        FilterChip(!e.citar && e.noGrupo, { mudar(e.copy(noGrupo = true, citar = false)) }, { Text("Enviar no grupo") })
+                        FilterChip(!e.citar && !e.noGrupo, { mudar(e.copy(noGrupo = false, citar = false)) }, { Text("Direto ao responsável") })
                     }
-                    if (!e.noGrupo && e.telefone.isBlank()) Text("Informe o WhatsApp para abrir direto na conversa.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    FilterChip(e.citar, { mudar(e.copy(citar = true)) }, { Text("Responder citando a mensagem original") })
+                    if (!e.citar && !e.noGrupo && e.telefone.isBlank()) Text("Informe o WhatsApp para abrir direto na conversa.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
+        if (equipes.any { it.citar }) OutlinedTextField(
+            frase, { frase = it; ajustes.frase = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Começo da resposta") },
+            supportingText = { Text("Ficará: " + respostaCurta(Ordem(), equipes.first { it.citar }, frase)) },
+        )
         TextButton({ mudarEquipes(equipes + Equipe("Equipe ${equipes.size + 1}")) }) { Icon(Icons.Default.Add, null); Text("Adicionar equipe") }
 
         Secao("Testar e recuperar")
