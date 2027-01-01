@@ -1,8 +1,13 @@
 package br.com.despachoos
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.foundation.layout.*
@@ -11,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -21,6 +27,12 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+/** Abre a agenda para escolher um número. Só o contato escolhido fica legível, sem pedir acesso à agenda. */
+private class EscolherTelefone : ActivityResultContract<Void?, Uri?>() {
+    override fun createIntent(context: Context, input: Void?) = Intent(Intent.ACTION_PICK, Phone.CONTENT_URI)
+    override fun parseResult(resultCode: Int, intent: Intent?): Uri? = intent?.data
+}
 
 @Composable
 fun TelaAjustes(voltar: () -> Unit, abrir: (String) -> Unit) {
@@ -36,6 +48,13 @@ fun TelaAjustes(voltar: () -> Unit, abrir: (String) -> Unit) {
     val mudarEquipes = { l: List<Equipe> -> equipes = l; ajustes.equipes = l }
 
     fun avisar(t: String) = Toast.makeText(context, t, Toast.LENGTH_LONG).show()
+    var escolhendo by rememberSaveable { mutableIntStateOf(-1) }
+    val contato = rememberLauncherForActivityResult(EscolherTelefone()) { uri ->
+        val e = equipes.getOrNull(escolhendo)
+        if (uri != null && e != null) runCatching {
+            context.contentResolver.query(uri, arrayOf(Phone.DISPLAY_NAME, Phone.NUMBER), null, null, null)!!.use { it.moveToFirst(); it.getString(0).orEmpty() to it.getString(1).orEmpty() }
+        }.onSuccess { (nome, fone) -> mudarEquipes(equipes.toMutableList().also { it[escolhendo] = e.copy(responsavel = nome, telefone = fone) }) }.onFailure { avisar("Não consegui ler o contato") }
+    }
     val exportar = rememberLauncherForActivityResult(CreateDocument("application/json")) { uri ->
         if (uri != null) runCatching {
             val j = JSONObject().put("versao", 1).put("ordens", banco.exportar())
@@ -74,15 +93,29 @@ fun TelaAjustes(voltar: () -> Unit, abrir: (String) -> Unit) {
         if (BuildConfig.LEITURA) Text("Não silencie o grupo. Com a conversa aberta na tela, o WhatsApp não notifica e a mensagem não é lida; nesse caso, copie e use Nova OS.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         Secao(if (BuildConfig.LEITURA) "3. Equipes" else "Equipes")
-        Text("Com telefone, a OS abre direto na conversa. Sem telefone, você escolhe o grupo da equipe na hora.", style = MaterialTheme.typography.bodyMedium)
+        Text("No grupo, a OS termina com @ e o nome do responsável. Para o WhatsApp avisar a pessoa, toque no nome dela na lista que aparece antes de enviar; se a lista não abrir, apague a última letra e digite de novo.", style = MaterialTheme.typography.bodyMedium)
         equipes.forEachIndexed { i, e ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(e.nome, { v -> mudarEquipes(equipes.toMutableList().also { it[i] = e.copy(nome = v) }) }, Modifier.weight(1f), singleLine = true, label = { Text("Nome") })
-                OutlinedTextField(
-                    e.telefone, { v -> mudarEquipes(equipes.toMutableList().also { it[i] = e.copy(telefone = v) }) }, Modifier.weight(1f), singleLine = true,
-                    label = { Text("WhatsApp") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                )
-                IconButton({ mudarEquipes(equipes.filterIndexed { k, _ -> k != i }) }, enabled = equipes.size > 1) { Icon(Icons.Default.Delete, "Remover ${e.nome}") }
+            val mudar = { nova: Equipe -> mudarEquipes(equipes.toMutableList().also { it[i] = nova }) }
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Column(Modifier.padding(12.dp), Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(e.nome, { mudar(e.copy(nome = it)) }, Modifier.weight(1f), singleLine = true, label = { Text("Nome da equipe") })
+                        IconButton({ mudarEquipes(equipes.filterIndexed { k, _ -> k != i }) }, enabled = equipes.size > 1) { Icon(Icons.Default.Delete, "Remover ${e.nome}") }
+                    }
+                    OutlinedTextField(
+                        e.responsavel, { mudar(e.copy(responsavel = it)) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Responsável") }, prefix = { Text("@") },
+                        trailingIcon = { IconButton({ escolhendo = i; runCatching { contato.launch(null) }.onFailure { avisar("Não encontrei a agenda do celular") } }) { Icon(Icons.Default.Contacts, "Escolher contato de ${e.nome}") } },
+                    )
+                    OutlinedTextField(
+                        e.telefone, { mudar(e.copy(telefone = it)) }, Modifier.fillMaxWidth(), singleLine = true,
+                        label = { Text("WhatsApp do responsável") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(e.noGrupo, { mudar(e.copy(noGrupo = true)) }, { Text("Enviar no grupo") })
+                        FilterChip(!e.noGrupo, { mudar(e.copy(noGrupo = false)) }, { Text("Direto ao responsável") })
+                    }
+                    if (!e.noGrupo && e.telefone.isBlank()) Text("Informe o WhatsApp para abrir direto na conversa.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                }
             }
         }
         TextButton({ mudarEquipes(equipes + Equipe("Equipe ${equipes.size + 1}")) }) { Icon(Icons.Default.Add, null); Text("Adicionar equipe") }

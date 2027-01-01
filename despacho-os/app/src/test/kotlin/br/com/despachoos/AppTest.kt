@@ -69,7 +69,7 @@ class AppTest {
     }
 
     @Test fun despachaEConclui() {
-        Ajustes(ctx).equipes = listOf(Equipe("Equipe 1", "51 99999-0000"), Equipe("Equipe 2"), Equipe("Equipe 3"))
+        Ajustes(ctx).equipes = listOf(Equipe("Equipe 1", "51 99999-0000", "Ana Souza"), Equipe("Equipe 2"), Equipe("Equipe 3"))
         Ajustes(ctx).grupo = "Entrada OS"
         val agora = System.currentTimeMillis()
         GroupListener.tratar(ctx, aviso("Entrada OS", agora - 8_000_000 to os1, agora - 900_000 to "DESPACHO DE OCORRÊNCIA\nPrioridade: Baixa\nProtocolo CAD: 4522\nEnd: : Rua dos Andradas 1001 Centro Histórico\nDescrição: vazamento", agora - 60_000 to "DESPACHO DE OCORRÊNCIA\nEnd: Rua A, 10 - Canoas/RS"))
@@ -84,6 +84,8 @@ class AppTest {
         tela.onNodeWithText("Não enviei").performClick(); tela.waitForIdle()
         assertEquals(Situacao.NOVA, banco.ordens().first { it.numero == "4521" }.situacao)
         tela.onNodeWithText("Equipe 1").performScrollTo().performClick()
+        // O Android fechou o app enquanto a pessoa estava no WhatsApp: a pergunta tem de continuar lá.
+        tela.activityRule.scenario.recreate(); esperar("Você enviou a OS?")
         tela.onNodeWithText("Sim, enviei").performClick()
         esperar("Marcar como concluída"); foto("3-em-campo")
         tela.onNodeWithText("Marcar como concluída").performScrollTo().performClick()
@@ -107,7 +109,7 @@ class AppTest {
         esperar("Despachar para")
         assertEquals(Situacao.NOVA, banco.ordens().single().situacao)
         tela.onNodeWithContentDescription("Voltar").performClick()
-        tela.onNodeWithContentDescription("Ajustes").performClick(); foto("6-ajustes")
+        tela.onNodeWithContentDescription("Ajustes").performClick(); foto("6-ajustes"); tela.onNodeWithText("Adicionar equipe").performScrollTo(); foto("6b-equipes")
     }
 
     @Test fun compartilharDoWhatsApp() {
@@ -137,13 +139,56 @@ class AppTest {
         val hoje = java.text.SimpleDateFormat("dd/MM/yyyy").format(java.util.Date())
         fun msg(p: String) = "*DESPACHO DE OCORRÊNCIA*\n\n*Protocolo CAD:* $p\n\n*End:* : Rua A 1 Azenha"
         GroupListener.tratar(ctx, aviso("Entrada OS".also { Ajustes(ctx).grupo = it }, 1L to msg("P1")))
-        val f = File(ctx.cacheDir, "conversa.txt").apply { writeText("01/01/2020 10:00 - Central: ${msg("P0")}\n$hoje 00:01 - Central: ${msg("P1")}\n$hoje 00:02 - Central: ${msg("P2")}\n$hoje 00:03 - Ana: ok") }
+        val f = File(ctx.cacheDir, "conversa.txt").apply { writeText("01/01/2020 10:00 - Central: ${msg("P0")}\n$hoje 00:01 - Central: ${msg("P1")}\n$hoje 00:02 - Central: ${msg("P2")}\n$hoje 00:03 - Ana: ok\n$hoje 00:04 - Central: ${msg("P2")}\n$hoje 00:05 - Central: ${msg("P3").replace("Rua A 1 Azenha", "Rua B 2 Cristal")}") }
         val i = Intent(Intent.ACTION_SEND_MULTIPLE).setType("text/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(android.net.Uri.fromFile(f)))
         tela.runOnUiThread { MainActivity::class.java.getDeclaredMethod("onNewIntent", Intent::class.java).apply { isAccessible = true }.invoke(tela.activity, i) }
-        esperar("2 no período, 1 já no aplicativo."); foto("8-recuperar")
-        tela.onNodeWithText("Cadastrar 1").performScrollTo().performClick()
-        esperar("2 no período, 2 já no aplicativo."); esperar("1 ocorrência cadastrada.")
+        esperar("4 no período, 1 já no aplicativo.")
+        tela.onNodeWithText("Marcar todas (2)").performClick(); esperar("Cadastrar 2")
+        tela.onNodeWithText("Desmarcar todas").performClick(); tela.onNodeWithText("Cadastrar", substring = true).assertDoesNotExist()
+        tela.onNodeWithText("Só as que faltam").performClick(); esperar("repetida na conversa"); foto("8-recuperar"); tela.onNodeWithText("Só as que faltam").performClick()
+        tela.onNodeWithText("Rua B 2 Cristal").performClick(); tela.onNodeWithText("Tirar da lista").performClick(); esperar("Trazer de volta (1)")
+        tela.onNodeWithText("Rua B 2 Cristal").assertDoesNotExist()
+        tela.onNodeWithText("Marcar todas (1)").performClick(); tela.onNodeWithText("Cadastrar 1").performClick()
+        esperar("4 no período, 3 já no aplicativo."); esperar("1 ocorrência cadastrada.")
         assertEquals(listOf("P2", "P1"), banco.ordens().map { it.numero })
+    }
+
+    @Test fun marcaResponsavelEGuardaEquipes() {
+        val o = Ordem(endereco = "Rua A, 1")
+        assertTrue(mensagemParaEquipe(o, Equipe("E", "51 99999-0000", "@Ana", noGrupo = true)).endsWith("*Responsável:* @Ana"))
+        assertTrue(mensagemParaEquipe(o, Equipe("E", "51 99999-0000", noGrupo = true)).endsWith("@5551999990000"))
+        assertFalse("@" in mensagemParaEquipe(o, Equipe("E", "51 99999-0000", "Ana", noGrupo = false)))
+        val l = listOf(Equipe("E", "1", "Ana", true)); Ajustes(ctx).equipes = l; assertEquals(l, Ajustes(ctx).equipes)
+        // Equipes salvas pelas versões anteriores mantêm o comportamento.
+        ctx.getSharedPreferences("ajustes", 0).edit().putString("equipes", """[{"nome":"A","telefone":"519"},{"nome":"B","telefone":""}]""").commit()
+        assertEquals(listOf(false, true), Ajustes(ctx).equipes.map { it.noGrupo })
+    }
+
+    @Test fun selecionaVarias() {
+        for (i in 1..3) banco.salvar(Ordem(numero = "N$i", endereco = "Rua A, $i"), "x")
+        banco.salvar(Ordem(numero = "C1", situacao = Situacao.CONFERIR), "x")
+        esperar("Novas (3)")
+        tela.onNodeWithContentDescription("Selecionar várias").performClick()
+        tela.onNodeWithText("N1").performClick(); tela.onNodeWithText("N2").performClick(); esperar("2 marcadas"); foto("9-selecao")
+        tela.onNodeWithContentDescription("Mudar situação").performClick(); tela.onNodeWithText("Em campo com Equipe 2").performClick(); esperar("Em campo (2)")
+        assertEquals(setOf("N1", "N2"), banco.ordens().filter { it.equipe == "Equipe 2" && it.situacao == Situacao.DESPACHADA }.map { it.numero }.toSet())
+        tela.onNodeWithText("Em campo (2)").performClick(); tela.onNodeWithContentDescription("Selecionar várias").performClick()
+        tela.onNodeWithText("Marcar todas (2)").performClick(); tela.onNodeWithContentDescription("Excluir marcadas").performClick(); tela.onNodeWithText("Excluir").performClick()
+        esperar("Nenhuma OS aqui.")
+        assertEquals(setOf("N3", "C1"), banco.ordens().map { it.numero }.toSet())
+        assertEquals(0, banco.mudar(banco.ordens().filter { it.numero == "C1" }.map { it.id }, Situacao.DESPACHADA, "Equipe 1"))
+    }
+
+    @Test fun importaMuitas() {
+        val n = 1500
+        val m = List(n) { MensagemExportada(it.toLong(), "c", "*DESPACHO DE OCORRÊNCIA*\n\n*Protocolo CAD:* X$it\n\n*End:* Rua A $it Azenha") }
+        val t = System.nanoTime()
+        assertEquals(n, banco.recuperar("g", m))
+        val k = banco.conhecidas(); assertTrue(m.all { k.tem(Leitor.ler(it.texto).numero, "", it.texto) })
+        val ms = (System.nanoTime() - t) / 1_000_000
+        assertTrue("levou $ms ms", ms < 15_000)
+        val id = banco.ordens().first().id; assertEquals(1, banco.mudar(listOf(id), Situacao.DESPACHADA, "Equipe 1")); assertEquals(Situacao.DESPACHADA, banco.ordem(id)!!.situacao)
+        System.getenv("FOTOS")?.let { File(it, "../muitas.txt").writeText("$ms ms") }
     }
 
     /** Quem instalou a 1.0 não perde as ordens ao atualizar. */
@@ -166,7 +211,7 @@ class AppTest {
     @Test fun copiaDeSeguranca() {
         val id = banco.salvar(Ordem(numero = "1", endereco = "Rua A, 1"), "Criada")
         val copia = JSONArray(banco.exportar().toString())
-        banco.excluir(id); banco.salvar(Ordem(numero = "2"), "x")
+        banco.excluir(listOf(id)); banco.salvar(Ordem(numero = "2"), "x")
         runCatching { banco.importar(JSONArray("[{}]")) }
         assertEquals("2", banco.ordens().single().numero)
         banco.importar(copia)

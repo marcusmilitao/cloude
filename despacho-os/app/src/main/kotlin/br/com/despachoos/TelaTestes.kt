@@ -8,7 +8,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -62,70 +66,136 @@ fun TelaSimular(voltar: () -> Unit, abrir: (Long) -> Unit) {
     }
 }
 
-private class Achada(val m: MensagemExportada, val cadastrada: Boolean)
+private enum class Estado { NOVA, REPETIDA, CADASTRADA }
+private class Achada(val m: MensagemExportada, val l: Lido, val estado: Estado) {
+    val busca = norm("${l.numero} ${l.protocolo156} ${l.cliente} ${l.telefone} ${l.endereco} ${l.bairro} ${l.tipo} ${l.prioridade} ${l.servico}")
+}
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TelaRecuperar(arquivoInicial: Uri?, voltar: () -> Unit) {
     val context = LocalContext.current
     val banco = Banco.de(context)
+    val escopo = rememberCoroutineScope()
     var de by rememberSaveable { mutableLongStateOf(Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis) }
     var ate by rememberSaveable { mutableLongStateOf(Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 23); set(Calendar.MINUTE, 59); set(Calendar.SECOND, 59); set(Calendar.MILLISECOND, 999) }.timeInMillis) }
     var arquivo by rememberSaveable { mutableStateOf(arquivoInicial) }
     var rodada by rememberSaveable { mutableIntStateOf(0) }
     var achadas by remember { mutableStateOf<List<Achada>?>(null) }
-    var fora by remember { mutableStateOf(emptySet<Int>()) }
+    // Posições na conversa lida; valem enquanto arquivo e período não mudam.
+    var marcadas by rememberSaveable { mutableStateOf(emptyList<Int>()) }
+    var tiradas by rememberSaveable { mutableStateOf(emptyList<Int>()) }
+    var busca by rememberSaveable { mutableStateOf("") }
+    var soNovas by rememberSaveable { mutableStateOf(true) }
+    var gravando by remember { mutableStateOf(false) }
     var erro by remember { mutableStateOf("") }
     var feito by rememberSaveable { mutableStateOf("") }
-    val escolher = rememberLauncherForActivityResult(OpenDocument()) { if (it != null) { arquivo = it; rodada++; feito = "" } }
+    val recomecar = { marcadas = emptyList(); tiradas = emptyList(); feito = ""; rodada++ }
+    val escolher = rememberLauncherForActivityResult(OpenDocument()) { if (it != null) { arquivo = it; recomecar() } }
 
     LaunchedEffect(arquivo, de, ate, rodada) {
         val a = arquivo ?: return@LaunchedEffect
-        achadas = null; fora = emptySet(); erro = ""
+        achadas = null; erro = ""
         if (ate < de) { erro = "O fim do período está antes do início."; return@LaunchedEffect }
         val r = withContext(Dispatchers.IO) {
-            runCatching { context.contentResolver.openInputStream(a)!!.use { Conversa.comunicados(it, de, ate) }?.map { Achada(it, banco.jaCadastrada(it.texto)) } }
+            runCatching {
+                val cadastradas = banco.conhecidas()
+                val vistas = Conhecidas()
+                context.contentResolver.openInputStream(a)!!.use { Conversa.comunicados(it, de, ate) }?.map { m ->
+                    val l = Leitor.ler(m.texto)
+                    val estado = when {
+                        cadastradas.tem(l.numero, l.protocolo156, m.texto) -> Estado.CADASTRADA
+                        vistas.tem(l.numero, l.protocolo156, m.texto) -> Estado.REPETIDA
+                        else -> Estado.NOVA
+                    }
+                    vistas.incluir(l.numero, l.protocolo156, m.texto)
+                    Achada(m, l, estado)
+                }
+            }
         }
         achadas = r.getOrNull()
         if (r.isFailure) erro = "Não consegui abrir o arquivo. Escolha-o de novo."
         else if (r.getOrNull() == null) erro = "Este arquivo não parece ser uma conversa exportada do WhatsApp."
     }
 
-    TelaBase("Recuperar por período", voltar) {
-        Text("Use quando alguma ocorrência não entrou, por exemplo se o celular ficou desligado.")
-        Secao("1. Período")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton({ context.escolherMomento(de) { de = it; feito = "" } }, Modifier.weight(1f)) { Text("De\n${dataHora(de)}") }
-            OutlinedButton({ context.escolherMomento(ate) { ate = it + 59_999; feito = "" } }, Modifier.weight(1f)) { Text("Até\n${dataHora(ate)}") }
-        }
-        Secao("2. Conversa do grupo")
-        Text("No WhatsApp, abra o grupo, toque nos três pontos, Mais, Exportar conversa, Sem mídia, e salve o arquivo. Depois escolha o arquivo aqui.")
-        Button({ escolher.launch(arrayOf("text/*", "application/zip", "application/octet-stream")) }, Modifier.fillMaxWidth()) { Text(if (arquivo == null) "Escolher arquivo" else "Escolher outro arquivo") }
-        if (erro.isNotEmpty()) Aviso(Icons.Default.Warning, erro)
-        if (feito.isNotEmpty()) Aviso(Icons.Default.CheckCircle, feito)
-        val lista = achadas ?: return@TelaBase
-        val marcadas = lista.filterIndexed { i, a -> !a.cadastrada && i !in fora }
+    val lista = achadas.orEmpty()
+    val escolhidas = remember(marcadas) { marcadas.toSet() }
+    val visiveis = remember(achadas, busca, soNovas, tiradas) {
+        val termos = norm(busca).split(' ').filter { it.isNotBlank() }
+        val fora = tiradas.toSet()
+        lista.withIndex().filter { (i, a) -> i !in fora && (!soNovas || a.estado == Estado.NOVA) && termos.all { it in a.busca } }
+    }
+    val marcaveis = visiveis.filter { it.value.estado != Estado.CADASTRADA }
 
-        Secao("3. Ocorrências encontradas")
-        Text(if (lista.isEmpty()) "Nenhum comunicado neste período." else "${lista.size} no período, ${lista.count { it.cadastrada }} já no aplicativo.")
-        lista.forEachIndexed { i, a ->
-            val l = remember(a) { Leitor.ler(a.m.texto) }
-            Row(
-                Modifier.fillMaxWidth().toggleable(!a.cadastrada && i !in fora, enabled = !a.cadastrada) { fora = if (it) fora - i else fora + i },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(!a.cadastrada && i !in fora, null, Modifier.padding(12.dp), enabled = !a.cadastrada)
-                Column(Modifier.padding(vertical = 6.dp)) {
-                    Text("${dataHora(a.m.quando)}${if (a.cadastrada) " · já cadastrada" else ""}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(l.endereco.ifEmpty { "Sem endereço" }, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (l.numero.isNotEmpty()) Text(l.numero, style = MaterialTheme.typography.bodySmall)
+    Scaffold(
+        topBar = { TopAppBar({ Text("Recuperar por período") }, navigationIcon = { IconButton(voltar) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") } }) },
+        bottomBar = {
+            if (marcadas.isNotEmpty()) Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 8.dp) {
+                Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                    OutlinedButton({ tiradas = tiradas + marcadas; marcadas = emptyList() }, Modifier.weight(1f), enabled = !gravando) { Text("Tirar da lista") }
+                    Button({
+                        gravando = true
+                        val m = marcadas.sorted().map { lista[it].m }
+                        escopo.launch {
+                            val n = withContext(Dispatchers.IO) { banco.recuperar(Ajustes(context).grupo, m) }
+                            marcadas = emptyList(); gravando = false; rodada++
+                            feito = if (n == 1) "1 ocorrência cadastrada." else "$n ocorrências cadastradas."
+                        }
+                    }, Modifier.weight(1f), enabled = !gravando && achadas != null) { Text("Cadastrar ${marcadas.size}") }
+                }
+            }
+        },
+    ) { margem ->
+        LazyColumn(Modifier.padding(margem).consumeWindowInsets(margem).imePadding().fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton({ context.escolherMomento(de) { de = it; recomecar() } }, Modifier.weight(1f)) { Text("De\n${dataHora(de)}") }
+                        OutlinedButton({ context.escolherMomento(ate) { ate = it + 59_999; recomecar() } }, Modifier.weight(1f)) { Text("Até\n${dataHora(ate)}") }
+                    }
+                    if (arquivo == null) Text("No WhatsApp, abra o grupo, toque nos três pontos, Mais, Exportar conversa, Sem mídia, e salve o arquivo. Depois escolha o arquivo aqui.")
+                    val abrirArquivo = { escolher.launch(arrayOf("text/*", "application/zip", "application/octet-stream")) }
+                    if (arquivo == null) Button(abrirArquivo, Modifier.fillMaxWidth()) { Text("Escolher arquivo") }
+                    else OutlinedButton(abrirArquivo, Modifier.fillMaxWidth()) { Text("Escolher outro arquivo") }
+                    if (erro.isNotEmpty()) Aviso(Icons.Default.Warning, erro)
+                    if (feito.isNotEmpty()) Aviso(Icons.Default.CheckCircle, feito)
+                    if (gravando || arquivo != null && achadas == null && erro.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+            }
+            if (achadas != null) {
+                item {
+                    Column {
+                        Text(if (lista.isEmpty()) "Nenhum comunicado neste período." else "${lista.size} no período, ${lista.count { it.estado == Estado.CADASTRADA }} já no aplicativo.")
+                        if (lista.isNotEmpty()) {
+                            OutlinedTextField(
+                                busca, { busca = it; marcadas = emptyList() }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Filtrar por protocolo, rua, tipo") },
+                                leadingIcon = { Icon(Icons.Default.Search, null) }, trailingIcon = { if (busca.isNotEmpty()) IconButton({ busca = "" }) { Icon(Icons.Default.Close, "Limpar filtro") } },
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(soNovas, { soNovas = !soNovas; marcadas = emptyList() }, { Text("Só as que faltam") })
+                                if (tiradas.isNotEmpty()) TextButton({ tiradas = emptyList() }) { Text("Trazer de volta (${tiradas.size})") }
+                            }
+                            MarcarTodas(marcadas.size, marcaveis.size, { marcadas = marcaveis.map { it.index } }, { marcadas = emptyList() })
+                        }
+                    }
+                }
+                items(visiveis, { it.index }) { (i, a) ->
+                    val marcada = i in escolhidas
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(marcada, enabled = a.estado != Estado.CADASTRADA && !gravando) { marcadas = if (it) marcadas + i else marcadas - i },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(marcada, null, Modifier.padding(12.dp), enabled = a.estado != Estado.CADASTRADA)
+                        Column(Modifier.padding(vertical = 6.dp)) {
+                            val nota = when (a.estado) { Estado.CADASTRADA -> " · já cadastrada"; Estado.REPETIDA -> " · repetida na conversa"; else -> "" }
+                            Text(dataHora(a.m.quando) + nota, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(a.l.endereco.ifEmpty { "Sem endereço" }, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(listOf(a.l.tipo, a.l.numero).filter { it.isNotEmpty() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
                 }
             }
         }
-        if (marcadas.isNotEmpty()) Button({
-            val n = marcadas.count { banco.receber(Ajustes(context).grupo, it.m.remetente, it.m.texto, it.m.quando, "Recuperada da conversa exportada", forcar = true) != null }
-            feito = if (n == 1) "1 ocorrência cadastrada." else "$n ocorrências cadastradas."
-            rodada++
-        }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Cadastrar ${marcadas.size}") }
     }
 }
 

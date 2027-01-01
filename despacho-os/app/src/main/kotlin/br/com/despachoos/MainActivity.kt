@@ -3,6 +3,7 @@ package br.com.despachoos
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -93,17 +94,39 @@ fun App(compartilhado: String?, conversa: Uri?, consumido: () -> Unit) {
     }
     BackHandler(pilha.size > 1) { voltar() }
 
+    val context = LocalContext.current
+    val ajustes = remember { Ajustes(context) }
+    var pendente by remember { mutableStateOf(ajustes.pendente) }
+    val despachar = { o: Ordem, e: Equipe ->
+        ajustes.pendente = Pendente(o.id, e.nome)
+        if (!context.enviarParaEquipe(o, e)) ajustes.pendente = null
+        pendente = ajustes.pendente
+    }
+
     val tela = pilha.last()
     val id = tela.substringAfter('/', "0").toLong()
     key(tela, if (tela == "nova") rascunho else if (tela == "recuperar") arquivo else "") {
         when (tela.substringBefore('/')) {
             "nova" -> TelaEditar(0, rascunho, voltar) { pilha = listOf("inicio", "ordem/$it") }
             "editar" -> TelaEditar(id, "", voltar) { voltar() }
-            "ordem" -> TelaOrdem(id, voltar) { abrir("editar/$id") }
+            "ordem" -> TelaOrdem(id, voltar, { abrir("editar/$id") }, despachar)
             "ajustes" -> TelaAjustes(voltar) { arquivo = null; abrir(it) }
             "simular" -> TelaSimular(voltar) { abrir("ordem/$it") }
             "recuperar" -> TelaRecuperar(arquivo, voltar)
             else -> TelaInicio({ abrir("ordem/$it") }, { rascunho = ""; abrir("nova") }, { abrir("ajustes") })
+        }
+    }
+    pendente?.let { p ->
+        val banco = Banco.de(context)
+        val o = remember(p) { banco.ordem(p.ordem) }
+        val fechar = { ajustes.pendente = null; pendente = null }
+        if (o == null) LaunchedEffect(p) { fechar() }
+        else Confirmar(
+            "Você enviou a OS?", "${o.titulo}\n${o.endereco}\n\nConfirme só se a mensagem para ${p.equipe} saiu no WhatsApp.", "Sim, enviei", "Não enviei", fechar, fechaFora = false,
+        ) {
+            val n = banco.mudar(listOf(p.ordem), Situacao.DESPACHADA, p.equipe)
+            Toast.makeText(context, if (n == 1) "OS em campo com ${p.equipe}" else "A situação da OS não mudou", Toast.LENGTH_LONG).show()
+            fechar()
         }
     }
 }

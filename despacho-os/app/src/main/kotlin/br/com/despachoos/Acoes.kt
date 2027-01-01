@@ -8,11 +8,16 @@ import android.widget.Toast
 
 fun linkMapa(o: Ordem): String = "https://www.google.com/maps/search/?api=1&query=" + Uri.encode(o.enderecoCompleto.replace(Regex("\\([^)]*\\)"), "") + " - RS")
 
-/** Mesmo modelo do comunicado recebido, só com os campos preenchidos, mais o mapa. */
-fun mensagemParaEquipe(o: Ordem): String = (listOf((if (o.simulada) "*[TESTE, NÃO ATENDER]* " else "") + "*DESPACHO DE OCORRÊNCIA*") + listOf(
+/**
+ * Mesmo modelo do comunicado recebido, só com os campos preenchidos, mais o mapa.
+ * O "@" fica por último porque o WhatsApp só marca a pessoa quando ela é escolhida na lista que abre no cursor, no fim do texto.
+ */
+fun mensagemParaEquipe(o: Ordem, e: Equipe? = null): String = (listOf((if (o.simulada) "*[TESTE, NÃO ATENDER]* " else "") + "*DESPACHO DE OCORRÊNCIA*") + listOf(
     "Prioridade" to o.prioridade, "Data" to o.data, "Tipo de ocorrência" to o.tipo, "Protocolo CAD" to o.numero, "Protocolo Turbina 156" to o.protocolo156,
     "Nome" to o.cliente, "Tel" to o.telefone, "End" to o.enderecoCompleto, "Descrição" to o.servico, "Mapa" to linkMapa(o),
-).filter { it.second.isNotBlank() }.map { "*${it.first}:* ${it.second}" }).joinToString("\n\n")
+).filter { it.second.isNotBlank() }.map { "*${it.first}:* ${it.second}" } + listOfNotNull(e?.takeIf { it.noGrupo }?.marcacao()?.let { "*Responsável:* $it" })).joinToString("\n\n")
+
+fun Equipe.marcacao(): String? = responsavel.trim().trimStart('@').ifEmpty { foneWhats(telefone) }.takeIf { it.isNotEmpty() }?.let { "@$it" }
 
 /** Número no formato do wa.me. Sem DDD, assume 51. */
 fun foneWhats(t: String): String {
@@ -27,10 +32,10 @@ fun foneWhats(t: String): String {
 private fun Context.abrir(i: Intent): Boolean =
     runCatching { startActivity(i) }.onFailure { Toast.makeText(this, "Nenhum aplicativo consegue abrir isto", Toast.LENGTH_LONG).show() }.isSuccess
 
-/** Abre o WhatsApp com a OS escrita. Com telefone, direto na conversa; sem telefone, a pessoa escolhe o grupo da equipe. */
+/** Abre o WhatsApp com a OS escrita. Direto na conversa do responsável, ou com a pessoa escolhendo o grupo da equipe. */
 fun Context.enviarParaEquipe(o: Ordem, e: Equipe): Boolean {
-    val texto = mensagemParaEquipe(o)
-    if (e.telefone.isNotBlank()) return abrir(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${foneWhats(e.telefone)}?text=${Uri.encode(texto)}")))
+    val texto = mensagemParaEquipe(o, e)
+    if (!e.noGrupo && e.telefone.isNotBlank()) return abrir(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${foneWhats(e.telefone)}?text=${Uri.encode(texto)}")))
     val envio = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texto)
     val whats = listOf("com.whatsapp", "com.whatsapp.w4b").filter { runCatching { packageManager.getPackageInfo(it, 0) }.isSuccess }
     return abrir(if (whats.size == 1) envio.setPackage(whats[0]) else Intent.createChooser(envio, "Enviar para ${e.nome}"))

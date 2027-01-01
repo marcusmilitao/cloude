@@ -41,24 +41,45 @@ fun TelaBase(titulo: String, voltar: () -> Unit, acoes: @Composable RowScope.() 
 fun Secao(t: String) = Text(t, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
 @Composable
-fun Confirmar(titulo: String, texto: String, sim: String, nao: String, aoNegar: () -> Unit, aoConfirmar: () -> Unit) = AlertDialog(
-    onDismissRequest = aoNegar, title = { Text(titulo) }, text = { Text(texto) },
+fun Confirmar(titulo: String, texto: String, sim: String, nao: String, aoNegar: () -> Unit, fechaFora: Boolean = true, aoConfirmar: () -> Unit) = AlertDialog(
+    onDismissRequest = { if (fechaFora) aoNegar() }, title = { Text(titulo) }, text = { Text(texto) },
     confirmButton = { TextButton(aoConfirmar) { Text(sim) } }, dismissButton = { TextButton(aoNegar) { Text(nao) } },
 )
 
+/** Escolha direta da situação, sem abrir o WhatsApp. */
 @Composable
-fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit) {
+fun MudarSituacao(quantas: Int, fechar: () -> Unit, escolher: (Situacao, String) -> Unit) {
+    val context = LocalContext.current
+    val equipes = remember { Ajustes(context).equipes }
+    AlertDialog(
+        onDismissRequest = fechar, title = { Text(if (quantas == 1) "Mudar situação" else "Mudar situação de $quantas OS") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(4.dp)) {
+                Text("Nada é enviado no WhatsApp.", style = MaterialTheme.typography.bodyMedium)
+                for (e in equipes) OutlinedButton({ escolher(Situacao.DESPACHADA, e.nome) }, Modifier.fillMaxWidth()) { Text("Em campo com ${e.nome}") }
+                for ((s, n) in listOf(Situacao.CONCLUIDA to "Concluída", Situacao.CANCELADA to "Cancelada", Situacao.NOVA to "Voltar para Novas"))
+                    OutlinedButton({ escolher(s, "") }, Modifier.fillMaxWidth()) { Text(n) }
+            }
+        },
+        confirmButton = { TextButton(fechar) { Text("Fechar") } },
+    )
+}
+
+@Composable
+fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, despachar: (Ordem, Equipe) -> Unit) {
     val context = LocalContext.current
     val banco = Banco.de(context)
     val dados by doBanco<Pair<Ordem, List<Evento>>?>(id, null) { b -> b.ordem(id)?.let { it to b.eventos(id) } }
-    var enviando by rememberSaveable { mutableStateOf<String?>(null) }
+    var mudando by rememberSaveable { mutableStateOf(false) }
     var cancelando by rememberSaveable { mutableStateOf(false) }
     var excluindo by rememberSaveable { mutableStateOf(false) }
     val (o, eventos) = dados ?: return
     val equipes = remember { Ajustes(context).equipes }
-    val agora = { System.currentTimeMillis() }
 
-    TelaBase(o.titulo, voltar, { IconButton(editar) { Icon(Icons.Default.Edit, "Editar") } }) {
+    TelaBase(o.titulo, voltar, {
+        IconButton(editar) { Icon(Icons.Default.Edit, "Editar") }
+        IconButton({ excluindo = true }) { Icon(Icons.Default.Delete, "Excluir") }
+    }) {
         Text(o.situacao.nome + if (o.equipe.isNotBlank()) " · ${o.equipe}" else "", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         if (o.simulada) Aviso(Icons.Default.Info, "Simulação: não é uma ocorrência real.")
         if (o.situacao == Situacao.CONFERIR) Aviso(Icons.Default.Warning, o.alerta.ifBlank { "Confira os dados antes de despachar." })
@@ -82,17 +103,17 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit) {
             }
             Situacao.NOVA, Situacao.DESPACHADA -> {
                 if (o.situacao == Situacao.DESPACHADA)
-                    Button({ banco.salvar(o.copy(situacao = Situacao.CONCLUIDA, encerradaEm = agora()), "Concluída por ${o.equipe}") }, Modifier.fillMaxWidth()) {
+                    Button({ banco.mudar(listOf(id), Situacao.CONCLUIDA) }, Modifier.fillMaxWidth()) {
                         Icon(Icons.Default.Check, null); Spacer(Modifier.width(8.dp)); Text("Marcar como concluída")
                     }
                 Secao(if (o.situacao == Situacao.NOVA) "Despachar para" else "Enviar de novo ou trocar de equipe")
                 for (e in equipes) {
-                    val enviar = { if (context.enviarParaEquipe(o, e)) enviando = e.nome }
+                    val enviar = { despachar(o, e) }
                     val conteudo: @Composable RowScope.() -> Unit = { Icon(Icons.AutoMirrored.Filled.Send, null); Spacer(Modifier.width(8.dp)); Text(e.nome) }
                     if (o.situacao == Situacao.NOVA) Button(enviar, Modifier.fillMaxWidth().heightIn(min = 52.dp), content = conteudo)
                     else OutlinedButton(enviar, Modifier.fillMaxWidth(), content = conteudo)
                 }
-                if (o.situacao == Situacao.DESPACHADA) TextButton({ banco.salvar(o.copy(situacao = Situacao.NOVA, equipe = "", despachadaEm = 0), "Voltou para Novas") }) { Text("Voltar para Novas") }
+                TextButton({ mudando = true }) { Text("Mudar situação sem enviar") }
                 TextButton({ cancelando = true }) { Text("Cancelar OS") }
             }
             Situacao.CONCLUIDA, Situacao.CANCELADA ->
@@ -113,17 +134,12 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit) {
         }
     }
 
-    enviando?.let { nome ->
-        Confirmar("Você enviou a OS?", "Confirme só se a mensagem para $nome saiu no WhatsApp.", "Sim, enviei", "Não enviei", { enviando = null }) {
-            banco.salvar(o.copy(situacao = Situacao.DESPACHADA, equipe = nome, despachadaEm = agora()), "Despachada para $nome")
-            enviando = null
-        }
-    }
+    if (mudando) MudarSituacao(1, { mudando = false }) { s, equipe -> banco.mudar(listOf(id), s, equipe); mudando = false }
     if (cancelando) Confirmar("Cancelar esta OS?", "Ela vai para a aba Canceladas e pode ser reaberta. A equipe não é avisada.", "Cancelar OS", "Voltar", { cancelando = false }) {
-        banco.salvar(o.copy(situacao = Situacao.CANCELADA, encerradaEm = agora()), "Cancelada"); cancelando = false
+        banco.mudar(listOf(id), Situacao.CANCELADA); cancelando = false
     }
-    if (excluindo) Confirmar("Descartar esta mensagem?", "Ela sai do aplicativo. No WhatsApp nada muda.", "Descartar", "Voltar", { excluindo = false }) {
-        excluindo = false; banco.excluir(id); voltar()
+    if (excluindo) Confirmar("Excluir ${o.titulo}?", "Ela e o histórico saem do aplicativo e não voltam. No WhatsApp nada muda.", "Excluir", "Voltar", { excluindo = false }) {
+        excluindo = false; banco.excluir(listOf(id)); voltar()
     }
 }
 

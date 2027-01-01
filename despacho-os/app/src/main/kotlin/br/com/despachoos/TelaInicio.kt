@@ -1,6 +1,8 @@
 package br.com.despachoos
 
 import android.text.format.DateUtils
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,17 +29,35 @@ fun TelaInicio(abrir: (Long) -> Unit, nova: () -> Unit, ajustes: () -> Unit) {
     val ordens by doBanco<List<Ordem>?>(Unit, null) { it.ordens() }
     var aba by rememberSaveable { mutableStateOf(Situacao.NOVA) }
     var busca by rememberSaveable { mutableStateOf("") }
+    var selecao by rememberSaveable { mutableStateOf<List<Long>?>(null) } // null: fora do modo de seleção
+    var excluindo by rememberSaveable { mutableStateOf(false) }
+    var mudando by rememberSaveable { mutableStateOf(false) }
+    val banco = Banco.de(context)
+    BackHandler(selecao != null) { selecao = null }
     var pronto by remember { mutableStateOf(true) }
     LifecycleResumeEffect(Unit) { pronto = !BuildConfig.LEITURA || GroupListener.permitido(context) && Ajustes(context).grupo.isNotEmpty(); onPauseOrDispose { } }
 
     Scaffold(
-        topBar = { TopAppBar({ Text("Despacho OS", fontWeight = FontWeight.Bold) }, actions = { IconButton(ajustes) { Icon(Icons.Default.Settings, "Ajustes") } }) },
-        floatingActionButton = { ExtendedFloatingActionButton({ Text("Nova OS") }, { Icon(Icons.Default.Add, "Nova OS") }, nova) },
+        topBar = {
+            val s = selecao
+            if (s == null) TopAppBar({ Text("Despacho OS", fontWeight = FontWeight.Bold) }, actions = {
+                if (!ordens.isNullOrEmpty()) IconButton({ selecao = emptyList() }) { Icon(Icons.Default.Checklist, "Selecionar várias") }
+                IconButton(ajustes) { Icon(Icons.Default.Settings, "Ajustes") }
+            }) else TopAppBar(
+                { Text(if (s.size == 1) "1 marcada" else "${s.size} marcadas") },
+                navigationIcon = { IconButton({ selecao = null }) { Icon(Icons.Default.Close, "Sair da seleção") } },
+                actions = {
+                    IconButton({ mudando = true }, enabled = s.isNotEmpty()) { Icon(Icons.Default.SwapHoriz, "Mudar situação") }
+                    IconButton({ excluindo = true }, enabled = s.isNotEmpty()) { Icon(Icons.Default.Delete, "Excluir marcadas") }
+                },
+            )
+        },
+        floatingActionButton = { if (selecao == null) ExtendedFloatingActionButton({ Text("Nova OS") }, { Icon(Icons.Default.Add, "Nova OS") }, nova) },
     ) { margem ->
         Column(Modifier.padding(margem).fillMaxSize()) {
             if (!pronto) Aviso(Icons.Default.NotificationsOff, "A leitura do grupo está desligada. Toque para configurar.", Modifier.padding(horizontal = 16.dp).clickable(onClick = ajustes))
             OutlinedTextField(
-                busca, { busca = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), singleLine = true,
+                busca, { busca = it; if (selecao != null) selecao = emptyList() }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), singleLine = true,
                 placeholder = { Text("Buscar protocolo, rua, bairro, equipe") }, leadingIcon = { Icon(Icons.Default.Search, null) },
                 trailingIcon = { if (busca.isNotEmpty()) IconButton({ busca = "" }) { Icon(Icons.Default.Close, "Limpar busca") } },
             )
@@ -45,7 +65,7 @@ fun TelaInicio(abrir: (Long) -> Unit, nova: () -> Unit, ajustes: () -> Unit) {
             if (busca.isBlank()) ScrollableTabRow(aba.ordinal, edgePadding = 8.dp) {
                 for (s in Situacao.entries) {
                     val n = todas.count { it.situacao == s }
-                    Tab(aba == s, { aba = s }, text = { Text(if (n > 0) "${s.aba} ($n)" else s.aba) })
+                    Tab(aba == s, { aba = s; if (selecao != null) selecao = emptyList() }, text = { Text(if (n > 0) "${s.aba} ($n)" else s.aba) })
                 }
             }
             val termos = norm(busca).split(' ').filter { it.isNotBlank() }
@@ -53,6 +73,7 @@ fun TelaInicio(abrir: (Long) -> Unit, nova: () -> Unit, ajustes: () -> Unit) {
                 val tudo = norm("${o.numero} ${o.cliente} ${o.telefone} ${o.enderecoCompleto} ${o.servico} ${o.equipe} ${o.tipo} ${o.protocolo156} ${o.prioridade}")
                 termos.all { it in tudo }
             }
+            selecao?.let { s -> MarcarTodas(s.size, lista.size, { selecao = lista.map { it.id } }, { selecao = emptyList() }) }
             if (lista.isEmpty()) Text(
                 when {
                     termos.isNotEmpty() -> "Nada encontrado para \"$busca\"."
@@ -62,18 +83,37 @@ fun TelaInicio(abrir: (Long) -> Unit, nova: () -> Unit, ajustes: () -> Unit) {
                 },
                 Modifier.fillMaxWidth().padding(40.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
             ) else LazyColumn(contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(lista, { it.id }) { CartaoOrdem(it, termos.isNotEmpty()) { abrir(it.id) } }
+                items(lista, { it.id }) { o ->
+                    val s = selecao
+                    CartaoOrdem(o, termos.isNotEmpty(), s?.let { o.id in it }) { if (s == null) abrir(o.id) else selecao = if (o.id in s) s - o.id else s + o.id }
+                }
             }
         }
+    }
+    val marcadas = selecao.orEmpty()
+    if (excluindo) Confirmar(
+        if (marcadas.size == 1) "Excluir 1 OS?" else "Excluir ${marcadas.size} OS?", "Elas e o histórico saem do aplicativo e não voltam. No WhatsApp nada muda.", "Excluir", "Voltar", { excluindo = false },
+    ) { excluindo = false; banco.excluir(marcadas); selecao = null }
+    if (mudando) MudarSituacao(marcadas.size, { mudando = false }) { s, equipe ->
+        val n = banco.mudar(marcadas, s, equipe)
+        Toast.makeText(context, if (n == marcadas.size) "$n OS alteradas" else "$n OS alteradas. As que estão em A conferir precisam ser conferidas antes.", Toast.LENGTH_LONG).show()
+        mudando = false; selecao = null
     }
 }
 
 @Composable
-private fun CartaoOrdem(o: Ordem, mostrarSituacao: Boolean, abrir: () -> Unit) = Card(
+fun MarcarTodas(marcadas: Int, total: Int, marcar: () -> Unit, desmarcar: () -> Unit) = Row(Modifier.padding(horizontal = 8.dp)) {
+    TextButton(marcar, enabled = marcadas < total) { Text("Marcar todas ($total)") }
+    TextButton(desmarcar, enabled = marcadas > 0) { Text("Desmarcar todas") }
+}
+
+@Composable
+private fun CartaoOrdem(o: Ordem, mostrarSituacao: Boolean, marcada: Boolean?, abrir: () -> Unit) = Card(
     onClick = abrir, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLow),
 ) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (marcada != null) Checkbox(marcada, null, Modifier.padding(end = 10.dp))
             Text(o.titulo, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             Text(haQuanto(o.criadaEm), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

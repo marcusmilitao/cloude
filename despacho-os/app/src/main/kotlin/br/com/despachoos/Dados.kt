@@ -59,7 +59,11 @@ data class Ordem(
 const val SIMULACAO = "Simulação"
 
 data class Evento(val quando: Long, val texto: String)
-data class Equipe(val nome: String, val telefone: String = "")
+/** Quem recebe a OS: no grupo da equipe, marcando o [responsavel], ou na conversa direta dele. */
+data class Equipe(val nome: String, val telefone: String = "", val responsavel: String = "", val noGrupo: Boolean = telefone.isBlank())
+
+/** Envio aberto no WhatsApp que ainda não foi confirmado. */
+data class Pendente(val ordem: Long, val equipe: String)
 
 private val NOVAS_V2 = listOf("prioridade", "tipo", "protocolo156", "data")
 private val COLUNAS = listOf("numero", "cliente", "telefone", "endereco", "bairro", "cidade", "servico", "alerta", "equipe", "mensagem", "remetente") + NOVAS_V2
@@ -127,7 +131,7 @@ class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "d
         db.insertOrThrow("evento", null, ContentValues().apply { put("ordem", id); put("quando", e.quando); put("texto", e.texto) })
     }
 
-    fun excluir(id: Long) = gravar { it.delete("ordem", "id=?", arrayOf("$id")) }
+    fun excluir(ids: Collection<Long>) = gravar { db -> for (id in ids) db.delete("ordem", "id=?", arrayOf("$id")) }
 
     /** Outra ordem ainda válida com o mesmo protocolo. */
     fun repetida(numero: String, protocolo156: String, menos: Long = 0, comSimuladas: Boolean = false): Ordem? =
@@ -144,14 +148,31 @@ class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "d
         return if (nova || forcar) salvar(o, origem) else null
     }
 
-    /** Se a mensagem da conversa exportada já virou OS: pelo protocolo ou pelo mesmo texto. Canceladas também contam. */
-    fun jaCadastrada(texto: String): Boolean {
-        val l = Leitor.ler(texto)
-        val t = soTexto(texto)
-        return ordens().any { !it.simulada && ((l.numero.isNotEmpty() && it.numero == l.numero) || (l.protocolo156.isNotEmpty() && it.protocolo156 == l.protocolo156) || soTexto(it.mensagem) == t) }
+    /** O que já virou OS, para comparar com a conversa exportada sem reler o banco a cada mensagem. */
+    fun conhecidas(): Conhecidas {
+        val k = Conhecidas()
+        readableDatabase.rawQuery("SELECT numero, protocolo156, mensagem FROM ordem WHERE remetente<>?", arrayOf(SIMULACAO))
+            .use { c -> while (c.moveToNext()) k.incluir(c.getString(0), c.getString(1), c.getString(2)) }
+        return k
     }
 
-    private fun soTexto(s: String) = s.filter { it.isLetterOrDigit() }
+    /** Cadastra várias de uma vez, numa gravação só. */
+    fun recuperar(grupo: String, mensagens: List<MensagemExportada>): Int = gravar { _ ->
+        mensagens.count { receber(grupo, it.remetente, it.texto, it.quando, "Recuperada da conversa exportada", forcar = true) != null }
+    }
+
+    /** Muda a situação de uma ou mais OS. As que estão em "A conferir" ficam de fora: precisam ser conferidas antes. */
+    fun mudar(ids: Collection<Long>, situacao: Situacao, equipe: String = ""): Int = gravar { db ->
+        val agora = System.currentTimeMillis()
+        ids.mapNotNull(::ordem).filter { it.situacao != Situacao.CONFERIR }.onEach { o ->
+            when (situacao) {
+                Situacao.NOVA, Situacao.CONFERIR -> salvar(db, o.copy(situacao = Situacao.NOVA, equipe = "", despachadaEm = 0, encerradaEm = 0), "Voltou para Novas")
+                Situacao.DESPACHADA -> salvar(db, o.copy(situacao = situacao, equipe = equipe, despachadaEm = agora, encerradaEm = 0), "Despachada para $equipe")
+                Situacao.CONCLUIDA -> salvar(db, o.copy(situacao = situacao, encerradaEm = agora), if (o.equipe.isBlank()) "Concluída" else "Concluída por ${o.equipe}")
+                Situacao.CANCELADA -> salvar(db, o.copy(situacao = situacao, encerradaEm = agora), "Cancelada")
+            }
+        }.size
+    }
 
     fun excluirSimuladas() = gravar { it.delete("ordem", "remetente=?", arrayOf(SIMULACAO)) }
 
@@ -186,6 +207,16 @@ class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "d
     }
 }
 
+class Conhecidas {
+    private val protocolos = HashSet<String>()
+    private val textos = HashSet<String>()
+    private fun chaves(cad: String, p156: String) = listOf("cad:" to cad.trim(), "156:" to p156.trim()).filter { it.second.isNotEmpty() }.map { it.first + it.second }
+    private fun soTexto(s: String) = s.filter { it.isLetterOrDigit() }
+
+    fun tem(cad: String, p156: String, texto: String) = chaves(cad, p156).any { it in protocolos } || soTexto(texto) in textos
+    fun incluir(cad: String, p156: String, texto: String) { protocolos += chaves(cad, p156); soTexto(texto).let { if (it.isNotEmpty()) textos += it } }
+}
+
 /** Ajustes do aparelho: grupo lido, equipes e sinais de funcionamento da leitura. */
 class Ajustes(context: Context) {
     private val p = context.applicationContext.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
@@ -195,9 +226,17 @@ class Ajustes(context: Context) {
         set(v) = p.edit { putString("grupo", v.trim()) }
 
     var equipes: List<Equipe>
-        get() = p.getString("equipes", null)?.let { s -> JSONArray(s).let { a -> List(a.length()) { a.getJSONObject(it).run { Equipe(getString("nome"), getString("telefone")) } } } }
+        get() = p.getString("equipes", null)?.let { s -> JSONArray(s).let { a -> List(a.length()) { a.getJSONObject(it).run {
+                val fone = getString("telefone")
+                Equipe(getString("nome"), fone, optString("responsavel"), optBoolean("noGrupo", fone.isBlank()))
+            } } } }
             ?: listOf(Equipe("Equipe 1"), Equipe("Equipe 2"), Equipe("Equipe 3"))
-        set(v) = p.edit { putString("equipes", JSONArray(v.map { JSONObject().put("nome", it.nome).put("telefone", it.telefone) }).toString()) }
+        set(v) = p.edit { putString("equipes", JSONArray(v.map { JSONObject().put("nome", it.nome).put("telefone", it.telefone).put("responsavel", it.responsavel).put("noGrupo", it.noGrupo) }).toString()) }
+
+    /** Gravado antes de abrir o WhatsApp, para a pergunta não se perder se o Android fechar o app. */
+    var pendente: Pendente?
+        get() = p.getString("pendente", null)?.split('|', limit = 2)?.let { Pendente(it[0].toLong(), it[1]) }
+        set(v) = p.edit(commit = true) { if (v == null) remove("pendente") else putString("pendente", "${v.ordem}|${v.equipe}") }
 
     var ultimaLeitura: Long
         get() = p.getLong("ultima", 0)
