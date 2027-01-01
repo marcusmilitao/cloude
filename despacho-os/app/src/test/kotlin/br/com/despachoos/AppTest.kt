@@ -118,6 +118,34 @@ class AppTest {
         tela.onNodeWithText("Av. Ipiranga, 1200 - Azenha").assertExists()
     }
 
+    @Test fun simulaChegadaNoGrupo() {
+        Ajustes(ctx).grupo = "Entrada OS"
+        tela.onNodeWithContentDescription("Ajustes").performClick()
+        tela.onNodeWithText("Simular mensagem do grupo").performScrollTo().performClick()
+        tela.onNodeWithText("Simular chegada no grupo").performScrollTo().performClick()
+        esperar("Cadastrada em Novas."); foto("7-simular")
+        val o = banco.ordens().single()
+        assertTrue(o.simulada); assertEquals(0L, Ajustes(ctx).ultimaLeitura); assertTrue("NÃO ATENDER" in mensagemParaEquipe(o))
+        // Uma ocorrência real com o mesmo protocolo não pode ser barrada pela simulação.
+        GroupListener.tratar(ctx, aviso("Entrada OS", 5L to o.mensagem))
+        assertEquals(2, banco.ordens().count { it.situacao == Situacao.NOVA })
+        esperar("Apagar simulações (1)"); tela.onNodeWithText("Apagar simulações (1)").performScrollTo().performClick(); tela.waitForIdle()
+        assertFalse(banco.ordens().single().simulada)
+    }
+
+    @Test fun recuperaPorPeriodo() {
+        val hoje = java.text.SimpleDateFormat("dd/MM/yyyy").format(java.util.Date())
+        fun msg(p: String) = "*DESPACHO DE OCORRÊNCIA*\n\n*Protocolo CAD:* $p\n\n*End:* : Rua A 1 Azenha"
+        GroupListener.tratar(ctx, aviso("Entrada OS".also { Ajustes(ctx).grupo = it }, 1L to msg("P1")))
+        val f = File(ctx.cacheDir, "conversa.txt").apply { writeText("01/01/2020 10:00 - Central: ${msg("P0")}\n$hoje 00:01 - Central: ${msg("P1")}\n$hoje 00:02 - Central: ${msg("P2")}\n$hoje 00:03 - Ana: ok") }
+        val i = Intent(Intent.ACTION_SEND_MULTIPLE).setType("text/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(android.net.Uri.fromFile(f)))
+        tela.runOnUiThread { MainActivity::class.java.getDeclaredMethod("onNewIntent", Intent::class.java).apply { isAccessible = true }.invoke(tela.activity, i) }
+        esperar("2 no período, 1 já no aplicativo."); foto("8-recuperar")
+        tela.onNodeWithText("Cadastrar 1").performScrollTo().performClick()
+        esperar("2 no período, 2 já no aplicativo."); esperar("1 ocorrência cadastrada.")
+        assertEquals(listOf("P2", "P1"), banco.ordens().map { it.numero })
+    }
+
     /** Quem instalou a 1.0 não perde as ordens ao atualizar. */
     @Test fun atualizaBancoDaVersao1() {
         Banco.fecharParaTeste()

@@ -60,6 +60,7 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit) {
 
     TelaBase(o.titulo, voltar, { IconButton(editar) { Icon(Icons.Default.Edit, "Editar") } }) {
         Text(o.situacao.nome + if (o.equipe.isNotBlank()) " · ${o.equipe}" else "", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        if (o.simulada) Aviso(Icons.Default.Info, "Simulação: não é uma ocorrência real.")
         if (o.situacao == Situacao.CONFERIR) Aviso(Icons.Default.Warning, o.alerta.ifBlank { "Confira os dados antes de despachar." })
         Campo("Prioridade", o.prioridade, if (o.ordemDePrioridade < 2) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
         Campo("Tipo de ocorrência", o.tipo)

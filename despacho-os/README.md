@@ -4,6 +4,8 @@ App Android que lê as demandas de um grupo do WhatsApp, cadastra cada uma como 
 
 - **Entrada**: leitura das notificações do grupo configurado (`GroupListener.kt`), colar, compartilhar ou digitar
 - **Interpretação**: lê o modelo "DESPACHO DE OCORRÊNCIA" (prioridade, data, tipo, protocolos, nome, telefone, endereço, descrição) em `Leitor.kt`; o resto da conversa é ignorado
+- **Simular**: trata um texto como recém-chegado no grupo; a OS fica marcada como simulação
+- **Recuperar por período**: lê o arquivo de "Exportar conversa" do WhatsApp (`Conversa.kt`) e cadastra o que falta entre duas datas
 - **A conferir**: comunicados sem endereço claro, de fora de Porto Alegre ou com protocolo repetido nunca são descartadas sozinhas
 - **Despacho**: abre o WhatsApp com a OS escrita; quem envia é a pessoa
 - **Dados**: SQLite no próprio celular, sem servidor e sem permissão de internet

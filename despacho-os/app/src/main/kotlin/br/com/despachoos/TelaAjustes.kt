@@ -23,7 +23,7 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun TelaAjustes(voltar: () -> Unit) {
+fun TelaAjustes(voltar: () -> Unit, abrir: (String) -> Unit) {
     val context = LocalContext.current
     val banco = Banco.de(context)
     val ajustes = remember { Ajustes(context) }
@@ -85,6 +85,10 @@ fun TelaAjustes(voltar: () -> Unit) {
             }
         }
         TextButton({ mudarEquipes(equipes + Equipe("Equipe ${equipes.size + 1}")) }) { Icon(Icons.Default.Add, null); Text("Adicionar equipe") }
+
+        Secao("Testar e recuperar")
+        OutlinedButton({ abrir("simular") }, Modifier.fillMaxWidth()) { Text("Simular mensagem do grupo") }
+        OutlinedButton({ abrir("recuperar") }, Modifier.fillMaxWidth()) { Text("Recuperar ocorrências por período") }
 
         Secao("Cópia de segurança")
         Text("As ordens ficam só neste celular. Salve uma cópia de vez em quando.", style = MaterialTheme.typography.bodyMedium)

@@ -9,7 +9,7 @@ import android.widget.Toast
 fun linkMapa(o: Ordem): String = "https://www.google.com/maps/search/?api=1&query=" + Uri.encode(o.enderecoCompleto.replace(Regex("\\([^)]*\\)"), "") + " - RS")
 
 /** Mesmo modelo do comunicado recebido, só com os campos preenchidos, mais o mapa. */
-fun mensagemParaEquipe(o: Ordem): String = (listOf("*DESPACHO DE OCORRÊNCIA*") + listOf(
+fun mensagemParaEquipe(o: Ordem): String = (listOf((if (o.simulada) "*[TESTE, NÃO ATENDER]* " else "") + "*DESPACHO DE OCORRÊNCIA*") + listOf(
     "Prioridade" to o.prioridade, "Data" to o.data, "Tipo de ocorrência" to o.tipo, "Protocolo CAD" to o.numero, "Protocolo Turbina 156" to o.protocolo156,
     "Nome" to o.cliente, "Tel" to o.telefone, "End" to o.enderecoCompleto, "Descrição" to o.servico, "Mapa" to linkMapa(o),
 ).filter { it.second.isNotBlank() }.map { "*${it.first}:* ${it.second}" }).joinToString("\n\n")

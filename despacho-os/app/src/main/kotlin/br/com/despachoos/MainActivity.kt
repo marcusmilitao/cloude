@@ -1,6 +1,7 @@
 package br.com.despachoos
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -12,18 +13,21 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.IntentCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     /** Texto recebido pelo "Compartilhar" do WhatsApp, à espera de virar OS. */
     private val compartilhado = mutableStateOf<String?>(null)
+    /** Conversa exportada do WhatsApp direto para o app. */
+    private val conversa = mutableStateOf<Uri?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) receber(intent)
-        setContent { Tema { App(compartilhado.value) { compartilhado.value = null } } }
+        setContent { Tema { App(compartilhado.value, conversa.value) { compartilhado.value = null; conversa.value = null } } }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -37,6 +41,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun receber(i: Intent) {
+        if (i.action == Intent.ACTION_SEND || i.action == Intent.ACTION_SEND_MULTIPLE) {
+            val arquivo = IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java)
+                ?: IntentCompat.getParcelableArrayListExtra(i, Intent.EXTRA_STREAM, Uri::class.java)?.firstOrNull()
+            if (arquivo != null) { conversa.value = arquivo; return }
+        }
         if (i.action == Intent.ACTION_SEND) i.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }?.let { compartilhado.value = it }
     }
 }
@@ -68,7 +77,7 @@ fun <T> doBanco(chave: Any?, inicial: T, ler: (Banco) -> T): State<T> {
 }
 
 @Composable
-fun App(compartilhado: String?, consumido: () -> Unit) {
+fun App(compartilhado: String?, conversa: Uri?, consumido: () -> Unit) {
     // Cada tela é "nome" ou "nome/id"; a última é a visível.
     var pilha by rememberSaveable { mutableStateOf(listOf("inicio")) }
     var rascunho by rememberSaveable { mutableStateOf("") }
@@ -78,16 +87,22 @@ fun App(compartilhado: String?, consumido: () -> Unit) {
     LaunchedEffect(compartilhado) {
         if (compartilhado != null) { rascunho = compartilhado; pilha = listOf("inicio", "nova"); consumido() }
     }
+    var arquivo by rememberSaveable { mutableStateOf<Uri?>(null) }
+    LaunchedEffect(conversa) {
+        if (conversa != null) { arquivo = conversa; pilha = listOf("inicio", "recuperar"); consumido() }
+    }
     BackHandler(pilha.size > 1) { voltar() }
 
     val tela = pilha.last()
     val id = tela.substringAfter('/', "0").toLong()
-    key(tela, if (tela == "nova") rascunho else "") {
+    key(tela, if (tela == "nova") rascunho else if (tela == "recuperar") arquivo else "") {
         when (tela.substringBefore('/')) {
             "nova" -> TelaEditar(0, rascunho, voltar) { pilha = listOf("inicio", "ordem/$it") }
             "editar" -> TelaEditar(id, "", voltar) { voltar() }
             "ordem" -> TelaOrdem(id, voltar) { abrir("editar/$id") }
-            "ajustes" -> TelaAjustes(voltar)
+            "ajustes" -> TelaAjustes(voltar) { arquivo = null; abrir(it) }
+            "simular" -> TelaSimular(voltar) { abrir("ordem/$it") }
+            "recuperar" -> TelaRecuperar(arquivo, voltar)
             else -> TelaInicio({ abrir("ordem/$it") }, { rascunho = ""; abrir("nova") }, { abrir("ajustes") })
         }
     }

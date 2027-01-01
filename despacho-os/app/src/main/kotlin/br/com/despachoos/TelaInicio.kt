@@ -85,6 +85,7 @@ private fun CartaoOrdem(o: Ordem, mostrarSituacao: Boolean, abrir: () -> Unit) =
         if (resumo.isNotEmpty()) Text(resumo, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = if (o.ordemDePrioridade < 2) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
         if (o.servico.isNotBlank() && o.endereco.isNotBlank())
             Text(o.servico, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (o.simulada) Text("SIMULAÇÃO", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary)
         if (o.equipe.isNotBlank() || mostrarSituacao)
             Text(listOf(o.situacao.nome.takeIf { mostrarSituacao }.orEmpty(), o.equipe).filter { it.isNotBlank() }.joinToString(" · "), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
         if (o.alerta.isNotBlank() && o.situacao == Situacao.CONFERIR) Aviso(Icons.Default.Warning, o.alerta, Modifier.padding(top = 4.dp))

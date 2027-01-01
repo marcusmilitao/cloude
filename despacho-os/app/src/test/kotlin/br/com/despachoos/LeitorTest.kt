@@ -25,6 +25,22 @@ class LeitorTest {
         for (t in listOf("ok", "📷 Foto", "Equipe na Rua A, 10", "Mensagem apagada", "Nome: Ana")) assertFalse(t, Leitor.ehComunicado(t))
     }
 
+    @Test fun conversaExportada() {
+        fun ms(t: String) = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm").parse(t)!!.time
+        fun msg(p: String) = "*DESPACHO DE OCORRÊNCIA*\n\n*Protocolo CAD:* $p\n\n*End:* : Rua A 1"
+        val txt = "31/12/2026 08:00 - As mensagens são protegidas\n31/12/2026 09:10 - Central: ${msg("A1")}\n31/12/2026 09:11 - Ana: ok\n" +
+            "31/12/2026 17:53 - +55 51 99999-0000: ${msg("B1")}\n01/01/2027 00:10 - Central: ${msg("C1")}\n"
+        fun ler(t: ByteArray, de: String, ate: String) = Conversa.comunicados(t.inputStream(), ms(de), ms(ate))
+        val dia = ler(txt.toByteArray(), "31/12/2026 09:10", "31/12/2026 23:59")!!
+        assertEquals(listOf("A1", "B1"), dia.map { Leitor.ler(it.texto).numero }); assertEquals(ms("31/12/2026 17:53"), dia[1].quando); assertEquals("+55 51 99999-0000", dia[1].remetente)
+        val zip = java.io.ByteArrayOutputStream().also { o -> java.util.zip.ZipOutputStream(o).use { z -> for ((n, c) in listOf("foto.jpg" to "x", "c.txt" to txt)) { z.putNextEntry(java.util.zip.ZipEntry(n)); z.write(c.toByteArray()) } } }.toByteArray()
+        assertEquals(1, ler(zip, "01/01/2027 00:00", "01/01/2027 23:59")!!.size)
+        val iphone = "[31/12/2026, 17:53:20] Central: ${msg("D1")}\n[31/12/2026, 17:54:00] Ana: ok"
+        assertEquals(1, ler(iphone.toByteArray(), "31/12/2026 00:00", "31/12/2026 23:59")!!.size)
+        assertEquals(1, ler("12/31/26, 5:53 PM - Central: ${msg("E1")}".toByteArray(), "31/12/2026 17:53", "31/12/2026 17:54")!!.size)
+        assertNull(ler("lista de compras\n10/10".toByteArray(), "01/01/2020 00:00", "01/01/2030 00:00"))
+    }
+
     @Test fun variacoesDoComunicado() {
         assertEquals("998877", Leitor.ler(modelo.replace("156:* ", "156:* 998877")).protocolo156)
         val fora = Leitor.ler(modelo.replace("Santa Rosa de Lima", "Canoas"))

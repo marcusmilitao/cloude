@@ -42,6 +42,7 @@ data class Ordem(
     val protocolo156: String = "",
     val data: String = "",
 ) {
+    val simulada get() = remetente == SIMULACAO
     val titulo get() = if (numero.isNotBlank()) numero else if (protocolo156.isNotBlank()) "156: $protocolo156" else "OS sem nº · #$id"
     val enderecoCompleto get() = listOf(endereco, bairro.takeIf { it.isNotBlank() && norm(it) !in norm(endereco) }, cidade.takeIf { norm(it) !in norm(endereco) })
         .filterNotNull().filter { it.isNotBlank() }.joinToString(", ")
@@ -53,6 +54,9 @@ data class Ordem(
         servico = l.servico, prioridade = l.prioridade, tipo = l.tipo, protocolo156 = l.protocolo156, data = l.data, alerta = l.alerta, situacao = if (l.alerta.isEmpty()) Situacao.NOVA else Situacao.CONFERIR,
     )
 }
+
+/** Remetente das mensagens criadas na tela de teste. */
+const val SIMULACAO = "Simulação"
 
 data class Evento(val quando: Long, val texto: String)
 data class Equipe(val nome: String, val telefone: String = "")
@@ -126,19 +130,30 @@ class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "d
     fun excluir(id: Long) = gravar { it.delete("ordem", "id=?", arrayOf("$id")) }
 
     /** Outra ordem ainda válida com o mesmo protocolo. */
-    fun repetida(numero: String, protocolo156: String, menos: Long = 0): Ordem? =
-        readableDatabase.rawQuery("SELECT * FROM ordem WHERE ((numero<>'' AND numero=?) OR (protocolo156<>'' AND protocolo156=?)) AND id<>? AND situacao<>'CANCELADA' LIMIT 1", arrayOf(numero.trim(), protocolo156.trim(), "$menos"))
+    fun repetida(numero: String, protocolo156: String, menos: Long = 0, comSimuladas: Boolean = false): Ordem? =
+        readableDatabase.rawQuery("SELECT * FROM ordem WHERE ((numero<>'' AND numero=?) OR (protocolo156<>'' AND protocolo156=?)) AND id<>? AND situacao<>'CANCELADA'" + (if (comSimuladas) "" else " AND remetente<>'$SIMULACAO'") + " LIMIT 1", arrayOf(numero.trim(), protocolo156.trim(), "$menos"))
             .use { if (it.moveToFirst()) ler(it) else null }
 
     /** Cadastra uma mensagem do grupo. O WhatsApp reenvia as anteriores a cada aviso, então cada uma só entra uma vez. */
-    fun receber(grupo: String, remetente: String, texto: String, quando: Long): Long? {
+    fun receber(grupo: String, remetente: String, texto: String, quando: Long, origem: String = "Recebida do grupo", forcar: Boolean = false): Long? {
         val chave = MessageDigest.getInstance("SHA-256").digest("${norm(grupo)}|$quando|$texto".toByteArray()).joinToString("") { "%02x".format(it) }
         var o = Ordem(mensagem = texto, remetente = remetente, criadaEm = quando).com(Leitor.ler(texto))
-        repetida(o.numero, o.protocolo156)?.let { o = o.copy(situacao = Situacao.CONFERIR, alerta = "Já existe uma OS com este protocolo") }
+        repetida(o.numero, o.protocolo156, comSimuladas = o.simulada)?.let { o = o.copy(situacao = Situacao.CONFERIR, alerta = "Já existe uma OS com este protocolo") }
         val db = writableDatabase
         val nova = db.insertWithOnConflict("lida", null, ContentValues().apply { put("chave", chave); put("quando", quando) }, SQLiteDatabase.CONFLICT_IGNORE) != -1L
-        return if (nova) salvar(o, "Recebida do grupo") else null
+        return if (nova || forcar) salvar(o, origem) else null
     }
+
+    /** Se a mensagem da conversa exportada já virou OS: pelo protocolo ou pelo mesmo texto. Canceladas também contam. */
+    fun jaCadastrada(texto: String): Boolean {
+        val l = Leitor.ler(texto)
+        val t = soTexto(texto)
+        return ordens().any { !it.simulada && ((l.numero.isNotEmpty() && it.numero == l.numero) || (l.protocolo156.isNotEmpty() && it.protocolo156 == l.protocolo156) || soTexto(it.mensagem) == t) }
+    }
+
+    private fun soTexto(s: String) = s.filter { it.isLetterOrDigit() }
+
+    fun excluirSimuladas() = gravar { it.delete("ordem", "remetente=?", arrayOf(SIMULACAO)) }
 
     fun exportar(): JSONArray = JSONArray().apply {
         for (o in ordens()) put(JSONObject().apply {
