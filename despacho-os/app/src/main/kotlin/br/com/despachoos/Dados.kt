@@ -250,6 +250,14 @@ class Ajustes(context: Context) {
         get() = p.getString("frase", "Favor atender")!!
         set(v) = p.edit { putString("frase", v) }
 
+    /** Minutos a partir dos quais a espera ou o atendimento aparece em destaque; 0 desliga. */
+    var limiteEspera: Int
+        get() = p.getInt("limite_espera", 0)
+        set(v) = p.edit { putInt("limite_espera", v) }
+    var limiteAtendimento: Int
+        get() = p.getInt("limite_atendimento", 0)
+        set(v) = p.edit { putInt("limite_atendimento", v) }
+
     var ultimaLeitura: Long
         get() = p.getLong("ultima", 0)
         set(v) = p.edit { putLong("ultima", v) }

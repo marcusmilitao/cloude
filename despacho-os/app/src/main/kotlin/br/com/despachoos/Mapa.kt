@@ -164,24 +164,24 @@ private const val TURNO = 12 * 3_600_000L
 
 /**
  * Ordena as equipes da mais próxima para a mais distante, em linha reta.
- * Vale a OS em campo mais perto do endereço ou a posição informada à mão, o que for mais recente; sem nada no turno, a base da equipe.
+ * A equipe está onde fica a última OS despachada para ela, mesmo que tenha outras abertas. Só uma posição informada à mão
+ * depois disso passa na frente. Se a última já foi concluída há mais de um turno, ou se não há nenhuma, vale a base.
  */
 fun sugerirEquipes(alvo: Ordem, equipes: List<Equipe>, ordens: List<Ordem>, mapa: Mapa, agora: Long = System.currentTimeMillis()): List<Sugestao> {
     val destino = mapa.localizar(alvo.endereco, alvo.bairro)
     val validas = ordens.filter { it.id != alvo.id && (alvo.simulada || !it.simulada) }
     return equipes.map { e ->
-        val abertas = validas.filter { it.equipe == e.nome && it.situacao == Situacao.DESPACHADA }
+        val ultima = ultimaDespachada(validas, e.nome)?.takeIf { it.situacao == Situacao.DESPACHADA || agora - it.encerradaEm < TURNO }
         val informada = e.ondeEm.takeIf { e.onde.isNotBlank() && agora - it < TURNO } ?: 0
-        fun Ordem.local() = bairro.ifBlank { endereco }
-        fun daOrdem(o: Ordem, texto: String) = mapa.localizar(o.endereco, o.bairro)?.let { it to "$texto ${o.local()}" }
-        var pontos = abertas.filter { it.despachadaEm > maxOf(informada, agora - 2 * TURNO) }.mapNotNull { daOrdem(it, "em campo em") }
-        if (informada > 0) pontos = pontos + listOfNotNull(mapa.localizar(e.onde)?.let { it to "informada em ${e.onde}" })
-        if (pontos.isEmpty()) pontos = listOfNotNull(
-            validas.filter { it.equipe == e.nome && it.situacao == Situacao.CONCLUIDA && agora - it.encerradaEm < TURNO }.maxByOrNull { it.encerradaEm }?.let { daOrdem(it, "terminou em") }
-                ?: e.base.takeIf { it.isNotBlank() }?.let { b -> mapa.localizar(b)?.let { it to "base em $b" } },
-        )
-        val melhor = if (destino == null) null else pontos.minByOrNull { it.first.km(destino) }
-        Sugestao(e, melhor?.first?.km(destino!!), destino?.exato == true && melhor?.first?.exato == true, melhor?.second ?: pontos.firstOrNull()?.second.orEmpty(), abertas.size)
+        val (ponto, motivo) = when {
+            informada > (ultima?.despachadaEm ?: 0) -> mapa.localizar(e.onde) to "informada em ${e.onde}, há ${duracao(agora - informada)}"
+            ultima != null -> mapa.localizar(ultima.endereco, ultima.bairro) to "última OS em ${ultima.bairro.ifBlank { ultima.endereco }}, despachada há ${duracao(agora - ultima.despachadaEm)}"
+            e.base.isNotBlank() -> mapa.localizar(e.base) to "base em ${e.base}"
+            else -> null to ""
+        }
+        val km = if (destino != null && ponto != null) ponto.km(destino) else null
+        val texto = if (ponto == null && motivo.isNotEmpty()) "não localizei a $motivo" else motivo
+        Sugestao(e, km, destino?.exato == true && ponto?.exato == true, texto, validas.count { it.equipe == e.nome && it.situacao == Situacao.DESPACHADA })
     }.sortedWith(compareBy({ it.km ?: Double.MAX_VALUE }, { it.emCampo }))
 }
 

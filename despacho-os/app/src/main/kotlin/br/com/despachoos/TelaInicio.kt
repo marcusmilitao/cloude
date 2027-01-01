@@ -4,6 +4,8 @@ import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -29,6 +31,9 @@ fun TelaInicio(abrir: (Long) -> Unit, nova: () -> Unit, ajustes: () -> Unit, equ
     val ordens by doBanco<List<Ordem>?>(Unit, null) { it.ordens() }
     var aba by rememberSaveable { mutableStateOf(Situacao.NOVA) }
     var busca by rememberSaveable { mutableStateOf("") }
+    var equipe by rememberSaveable { mutableStateOf("") } // vazio: todas
+    val agora by agoraMesmo()
+    val cadastradas = remember { Ajustes(context).equipes.map { it.nome } }
     var selecao by rememberSaveable { mutableStateOf<List<Long>?>(null) } // null: fora do modo de seleção
     var excluindo by rememberSaveable { mutableStateOf(false) }
     var mudando by rememberSaveable { mutableStateOf(false) }
@@ -66,13 +71,29 @@ fun TelaInicio(abrir: (Long) -> Unit, nova: () -> Unit, ajustes: () -> Unit, equ
             if (busca.isBlank()) ScrollableTabRow(aba.ordinal, edgePadding = 8.dp) {
                 for (s in Situacao.entries) {
                     val n = todas.count { it.situacao == s }
-                    Tab(aba == s, { aba = s; if (selecao != null) selecao = emptyList() }, text = { Text(if (n > 0) "${s.aba} ($n)" else s.aba) })
+                    Tab(aba == s, { aba = s; equipe = ""; if (selecao != null) selecao = emptyList() }, text = { Text(if (n > 0) "${s.aba} ($n)" else s.aba) })
                 }
             }
             val termos = norm(busca).split(' ').filter { it.isNotBlank() }
-            val lista = if (termos.isEmpty()) todas.filter { it.situacao == aba }.let { l -> if (aba == Situacao.NOVA) l.sortedBy { it.ordemDePrioridade } else l } else todas.filter { o ->
+            val lista = if (termos.isEmpty()) todas.filter { it.situacao == aba }.let { l -> 
+                when (aba) {
+                    Situacao.NOVA -> l.sortedBy { it.ordemDePrioridade }
+                    Situacao.DESPACHADA -> l.filter { equipe.isEmpty() || it.equipe == equipe }.sortedBy { it.despachadaEm }
+                    Situacao.CONCLUIDA -> l.filter { equipe.isEmpty() || it.equipe == equipe }.sortedByDescending { it.encerradaEm }
+                    else -> l
+                }
+            } else todas.filter { o ->
                 val tudo = norm("${o.numero} ${o.cliente} ${o.telefone} ${o.enderecoCompleto} ${o.servico} ${o.equipe} ${o.tipo} ${o.protocolo156} ${o.prioridade}")
                 termos.all { it in tudo }
+            }
+            if (termos.isEmpty() && (aba == Situacao.DESPACHADA || aba == Situacao.CONCLUIDA)) {
+                val daAba = todas.filter { it.situacao == aba }
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
+                    for (nome in listOf("") + (cadastradas + daAba.map { it.equipe }.filter { it.isNotBlank() }).distinct()) {
+                        val n = if (nome.isEmpty()) daAba.size else daAba.count { it.equipe == nome }
+                        FilterChip(equipe == nome, { equipe = nome; if (selecao != null) selecao = emptyList() }, { Text("${nome.ifEmpty { "Todas" }}: $n") })
+                    }
+                }
             }
             selecao?.let { s -> MarcarTodas(s.size, lista.size, { selecao = lista.map { it.id } }, { selecao = emptyList() }) }
             if (lista.isEmpty()) Text(
@@ -86,7 +107,7 @@ fun TelaInicio(abrir: (Long) -> Unit, nova: () -> Unit, ajustes: () -> Unit, equ
             ) else LazyColumn(contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(lista, { it.id }) { o ->
                     val s = selecao
-                    CartaoOrdem(o, termos.isNotEmpty(), s?.let { o.id in it }) { if (s == null) abrir(o.id) else selecao = if (o.id in s) s - o.id else s + o.id }
+                    CartaoOrdem(o, agora, termos.isNotEmpty(), s?.let { o.id in it }) { if (s == null) abrir(o.id) else selecao = if (o.id in s) s - o.id else s + o.id }
                 }
             }
         }
@@ -109,14 +130,13 @@ fun MarcarTodas(marcadas: Int, total: Int, marcar: () -> Unit, desmarcar: () -> 
 }
 
 @Composable
-private fun CartaoOrdem(o: Ordem, mostrarSituacao: Boolean, marcada: Boolean?, abrir: () -> Unit) = Card(
+private fun CartaoOrdem(o: Ordem, agora: Long, mostrarSituacao: Boolean, marcada: Boolean?, abrir: () -> Unit) = Card(
     onClick = abrir, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLow),
 ) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (marcada != null) Checkbox(marcada, null, Modifier.padding(end = 10.dp))
             Text(o.titulo, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            Text(haQuanto(o.criadaEm), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(
             if (o.endereco.isNotBlank()) o.enderecoCompleto else o.mensagem.ifBlank { "Sem endereço" },
@@ -126,10 +146,34 @@ private fun CartaoOrdem(o: Ordem, mostrarSituacao: Boolean, marcada: Boolean?, a
         if (resumo.isNotEmpty()) Text(resumo, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = if (o.ordemDePrioridade < 2) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
         if (o.servico.isNotBlank() && o.endereco.isNotBlank())
             Text(o.servico, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LinhaDeTempos(o, agora)
         if (o.simulada) Text("SIMULAÇÃO", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary)
         if (o.equipe.isNotBlank() || mostrarSituacao)
             Text(listOf(o.situacao.nome.takeIf { mostrarSituacao }.orEmpty(), o.equipe).filter { it.isNotBlank() }.joinToString(" · "), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
         if (o.alerta.isNotBlank() && o.situacao == Situacao.CONFERIR) Aviso(Icons.Default.Warning, o.alerta, Modifier.padding(top = 4.dp))
+    }
+}
+
+/** Horário de abertura e de despacho, com o tempo que mais importa na situação atual em destaque. */
+@Composable
+fun LinhaDeTempos(o: Ordem, agora: Long) {
+    val context = LocalContext.current
+    val ajustes = remember { Ajustes(context) }
+    val atendimento = o.atendimento(agora)
+    val (destaque, limite) = when (o.situacao) {
+        Situacao.DESPACHADA -> "Em campo há ${duracao(atendimento ?: 0L)}" to ((atendimento ?: 0L) to ajustes.limiteAtendimento)
+        Situacao.CONCLUIDA -> (if (atendimento != null) "Atendida em ${duracao(atendimento)}" else "Concluída") to ((atendimento ?: 0L) to ajustes.limiteAtendimento)
+        Situacao.CANCELADA -> return
+        else -> "Esperando há ${duracao(o.espera(agora))}" to (o.espera(agora) to ajustes.limiteEspera)
+    }
+    val vencida = limite.second > 0 && limite.first > limite.second * 60_000L
+    val resto = listOfNotNull("aberta ${horario(o.criadaEm, agora)}", if (o.despachadaEm > 0) "despachada ${horario(o.despachadaEm, agora)}" else null, if (o.despachadaEm > 0) "esperou ${duracao(o.espera(agora))}" else null)
+    Row(Modifier.padding(top = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Icon(Icons.Default.Schedule, null, Modifier.size(18.dp), tint = if (vencida) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+        Column {
+            Text(destaque + if (vencida) " · passou do prazo" else "", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium, color = if (vencida) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+            Text(resto.joinToString(" · ").replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

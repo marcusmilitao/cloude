@@ -179,6 +179,19 @@ class AppTest {
         tela.onNodeWithContentDescription("Voltar").performClick(); esperar("Equipe 1 · mais próxima")
     }
 
+    @Test fun filtraPorEquipe() {
+        val agora = System.currentTimeMillis() - 20_000; val min = 60_000L
+        fun campo(n: String, e: String, ha: Long) = banco.salvar(Ordem(numero = n, endereco = "Rua $n, 1", bairro = "Azenha", tipo = "Vistoria técnica", situacao = Situacao.DESPACHADA, equipe = e, criadaEm = agora - (ha + 12) * min, despachadaEm = agora - ha * min), "x")
+        campo("K1", "Equipe 1", 130); campo("K2", "Equipe 1", 25); campo("K3", "Equipe 2", 50)
+        banco.salvar(Ordem(numero = "K4", endereco = "Rua F, 1", situacao = Situacao.CONCLUIDA, equipe = "Equipe 2", criadaEm = agora - 3, despachadaEm = agora - 2, encerradaEm = agora), "x")
+        Ajustes(ctx).limiteAtendimento = 120
+        esperar("Em campo (3)"); tela.onNodeWithText("Em campo (3)").performClick(); esperar("Todas: 3"); foto("12-por-equipe")
+        tela.onNodeWithText("Equipe 3: 0").assertExists(); tela.onNodeWithText("Equipe 1: 2").performClick()
+        esperar("Em campo há 2h10 · passou do prazo"); tela.onNodeWithText("Em campo há 25 min").assertExists(); tela.onNodeWithText("K3").assertDoesNotExist()
+        tela.onNodeWithContentDescription("Equipes").performClick(); esperar("Última despachada"); foto("13-painel")
+        tela.onNodeWithText("Total").assertExists()
+    }
+
     @Test fun respondeCitando() {
         val e = Equipe("Equipe 1", "51 99999-0000", "Ana", citar = true)
         assertEquals("Favor atender: Equipe 1 @Ana", respostaCurta(Ordem(), e, Ajustes(ctx).frase))

@@ -74,6 +74,7 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
     var cancelando by rememberSaveable { mutableStateOf(false) }
     var excluindo by rememberSaveable { mutableStateOf(false) }
     val (o, eventos) = dados ?: return
+    val agora by agoraMesmo()
     val equipes = remember { Ajustes(context).equipes }
     val sugestoes by doBanco<List<Sugestao>?>(o, null) { b -> sugerirEquipes(o, equipes, b.ordens(), Mapa.de(context)) }
 
@@ -82,6 +83,7 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
         IconButton({ excluindo = true }) { Icon(Icons.Default.Delete, "Excluir") }
     }) {
         Text(o.situacao.nome + if (o.equipe.isNotBlank()) " · ${o.equipe}" else "", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        LinhaDeTempos(o, agora)
         if (o.simulada) Aviso(Icons.Default.Info, "Simulação: não é uma ocorrência real.")
         if (o.situacao == Situacao.CONFERIR) Aviso(Icons.Default.Warning, o.alerta.ifBlank { "Confira os dados antes de despachar." })
         Campo("Prioridade", o.prioridade, if (o.ordemDePrioridade < 2) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
@@ -112,7 +114,7 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
                 val lista = sugestoes ?: equipes.map { Sugestao(it, null, false, "", 0) }
                 val comDistancia = lista.any { it.km != null }
                 if (sugestoes != null) Text(
-                    if (comDistancia) "Da mais próxima para a mais distante, em linha reta." else "Ainda não sei quem está mais perto: não localizei o endereço ou falta a posição das equipes.",
+                    if (comDistancia) "Da mais próxima para a mais distante, em linha reta, a partir da última OS despachada para cada equipe." else "Ainda não sei quem está mais perto: não localizei o endereço ou falta a posição das equipes.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 lista.forEachIndexed { i, s ->

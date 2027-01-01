@@ -28,6 +28,15 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+@Composable
+private fun CampoMinutos(nome: String, inicial: Int, modifier: Modifier, mudar: (Int) -> Unit) {
+    var texto by rememberSaveable { mutableStateOf(if (inicial > 0) "$inicial" else "") }
+    OutlinedTextField(
+        texto, { t -> texto = t.filter { it.isDigit() }.take(5); mudar(texto.toIntOrNull() ?: 0) }, modifier, singleLine = true,
+        label = { Text(nome) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+    )
+}
+
 /** Abre a agenda para escolher um número. Só o contato escolhido fica legível, sem pedir acesso à agenda. */
 private class EscolherTelefone : ActivityResultContract<Void?, Uri?>() {
     override fun createIntent(context: Context, input: Void?) = Intent(Intent.ACTION_PICK, Phone.CONTENT_URI)
@@ -125,6 +134,13 @@ fun TelaAjustes(voltar: () -> Unit, abrir: (String) -> Unit) {
             supportingText = { Text("Ficará: " + respostaCurta(Ordem(), equipes.first { it.citar }, frase)) },
         )
         TextButton({ mudarEquipes(equipes + Equipe("Equipe ${equipes.size + 1}")) }) { Icon(Icons.Default.Add, null); Text("Adicionar equipe") }
+
+        Secao("Prazos")
+        Text("Passando do prazo, o tempo aparece em vermelho. Em branco, não destaca.", style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CampoMinutos("Espera (min)", ajustes.limiteEspera, Modifier.weight(1f)) { ajustes.limiteEspera = it }
+            CampoMinutos("Atendimento (min)", ajustes.limiteAtendimento, Modifier.weight(1f)) { ajustes.limiteAtendimento = it }
+        }
 
         Secao("Testar e recuperar")
         OutlinedButton({ abrir("simular") }, Modifier.fillMaxWidth()) { Text("Simular mensagem do grupo") }
