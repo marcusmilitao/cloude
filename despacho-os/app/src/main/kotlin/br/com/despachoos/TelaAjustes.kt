@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -20,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -52,6 +54,8 @@ fun TelaAjustes(voltar: () -> Unit, abrir: (String) -> Unit) {
     LifecycleResumeEffect(Unit) { permitido = GroupListener.permitido(context); onPauseOrDispose { } }
     var grupo by remember { mutableStateOf(ajustes.grupo) }
     var frase by remember { mutableStateOf(ajustes.frase) }
+    var enviar by remember { mutableStateOf(ajustes.enviarMensagem) }
+    val ligado by GroupListener.ligado.collectAsState()
     var equipes by remember { mutableStateOf(ajustes.equipes) }
     val vistos by doBanco(Unit, emptyList<String>()) { ajustes.gruposVistos }
     var copia by remember { mutableStateOf<JSONObject?>(null) }
@@ -80,8 +84,19 @@ fun TelaAjustes(voltar: () -> Unit, abrir: (String) -> Unit) {
     TelaBase("Ajustes", voltar) {
         if (!BuildConfig.LEITURA) Aviso(Icons.Default.Info, "Esta versão não lê o grupo sozinha. Copie a mensagem no WhatsApp e use Nova OS, ou recupere por período com a conversa exportada.")
         if (BuildConfig.LEITURA) Secao("1. Permitir a leitura")
-        if (!BuildConfig.LEITURA) Unit else if (permitido) Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.CheckCircle, null, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(8.dp)); Text("Acesso às notificações liberado")
+        if (!BuildConfig.LEITURA) Unit else if (permitido) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (ligado) Icons.Default.CheckCircle else Icons.Default.NotificationsOff, null, tint = if (ligado) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                Spacer(Modifier.width(8.dp)); Text(if (ligado) "Leitura ligada" else "Permissão liberada, mas a leitura está parada")
+            }
+            Text("Último aviso do WhatsApp, de qualquer conversa: " + (if (ajustes.ultimoAviso > 0) dataHora(ajustes.ultimoAviso) else "nenhum ainda") + if (ajustes.ultimaFalha > 0) "\nÚltimo aviso que não consegui ler: ${dataHora(ajustes.ultimaFalha)}" else "", style = MaterialTheme.typography.bodyMedium)
+            if (!ligado) {
+                Button({ GroupListener.religar(context); avisar("Pedi ao Android para religar. Pode levar alguns segundos.") }, Modifier.fillMaxWidth()) { Text("Religar leitura") }
+                Text("Se não religar, desligue e ligue de novo \"Leitura do grupo de OS\". Não precisa desinstalar.", style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton({ context.abrirAcessoNotificacoes() }, Modifier.fillMaxWidth()) { Text("Abrir acesso às notificações") }
+            }
+            Text("Para o celular não parar a leitura, deixe a bateria deste app em \"Sem restrições\" e não use \"Forçar parada\".", style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton({ context.abrirInfoDoApp() }, Modifier.fillMaxWidth()) { Text("Abrir bateria e informações do app") }
         } else {
             Text("O app lê as mensagens do grupo pelas notificações do WhatsApp neste celular. Ligue \"Leitura do grupo de OS\" na tela que vai abrir.")
             Button({ context.abrirAcessoNotificacoes() }, Modifier.fillMaxWidth()) { Text("Liberar acesso às notificações") }
@@ -103,7 +118,14 @@ fun TelaAjustes(voltar: () -> Unit, abrir: (String) -> Unit) {
         if (BuildConfig.LEITURA) Text("Não silencie o grupo. Com a conversa aberta na tela, o WhatsApp não notifica e a mensagem não é lida; nesse caso, copie e use Nova OS.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         Secao(if (BuildConfig.LEITURA) "3. Equipes" else "Equipes")
-        Text("No grupo, a OS termina com @ e o nome do responsável. Para o WhatsApp avisar a pessoa, toque no nome dela na lista que aparece antes de enviar; se a lista não abrir, apague a última letra e digite de novo.", style = MaterialTheme.typography.bodyMedium)
+        Row(Modifier.fillMaxWidth().toggleable(enviar) { enviar = it; ajustes.enviarMensagem = it }, verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Enviar mensagem ao despachar", fontWeight = FontWeight.SemiBold)
+                Text(if (enviar) "Despachar abre o WhatsApp com a OS escrita." else "Despachar só muda a OS no aplicativo.", style = MaterialTheme.typography.bodyMedium)
+            }
+            Switch(enviar, null)
+        }
+        if (enviar) Text("No grupo, a OS termina com @ e o nome do responsável. Para o WhatsApp avisar a pessoa, toque no nome dela na lista que aparece antes de enviar; se a lista não abrir, apague a última letra e digite de novo.", style = MaterialTheme.typography.bodyMedium)
         equipes.forEachIndexed { i, e ->
             val mudar = { nova: Equipe -> mudarEquipes(equipes.toMutableList().also { it[i] = nova }) }
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLow)) {
@@ -120,16 +142,16 @@ fun TelaAjustes(voltar: () -> Unit, abrir: (String) -> Unit) {
                         e.telefone, { mudar(e.copy(telefone = it)) }, Modifier.fillMaxWidth(), singleLine = true,
                         label = { Text("WhatsApp do responsável") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (enviar) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(!e.citar && e.noGrupo, { mudar(e.copy(noGrupo = true, citar = false)) }, { Text("Enviar no grupo") })
                         FilterChip(!e.citar && !e.noGrupo, { mudar(e.copy(noGrupo = false, citar = false)) }, { Text("Direto ao responsável") })
                     }
-                    FilterChip(e.citar, { mudar(e.copy(citar = true)) }, { Text("Responder citando a mensagem original") })
-                    if (!e.citar && !e.noGrupo && e.telefone.isBlank()) Text("Informe o WhatsApp para abrir direto na conversa.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    if (enviar) FilterChip(e.citar, { mudar(e.copy(citar = true)) }, { Text("Responder citando a mensagem original") })
+                    if (enviar && !e.citar && !e.noGrupo && e.telefone.isBlank()) Text("Informe o WhatsApp para abrir direto na conversa.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
-        if (equipes.any { it.citar }) OutlinedTextField(
+        if (enviar && equipes.any { it.citar }) OutlinedTextField(
             frase, { frase = it; ajustes.frase = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Começo da resposta") },
             supportingText = { Text("Ficará: " + respostaCurta(Ordem(), equipes.first { it.citar }, frase)) },
         )

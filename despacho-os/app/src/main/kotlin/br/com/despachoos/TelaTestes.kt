@@ -199,7 +199,7 @@ fun TelaRecuperar(arquivoInicial: Uri?, voltar: () -> Unit) {
     }
 }
 
-private fun Context.escolherMomento(atual: Long, pronto: (Long) -> Unit) {
+internal fun Context.escolherMomento(atual: Long, pronto: (Long) -> Unit) {
     val c = Calendar.getInstance().apply { timeInMillis = atual }
     DatePickerDialog(this, { _, ano, mes, dia ->
         TimePickerDialog(this, { _, h, m ->

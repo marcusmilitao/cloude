@@ -69,6 +69,7 @@ class AppTest {
     }
 
     @Test fun despachaEConclui() {
+        Ajustes(ctx).enviarMensagem = true
         Ajustes(ctx).equipes = listOf(Equipe("Equipe 1", "51 99999-0000", "Ana Souza"), Equipe("Equipe 2"), Equipe("Equipe 3"))
         Ajustes(ctx).grupo = "Entrada OS"
         val agora = System.currentTimeMillis()
@@ -101,6 +102,7 @@ class AppTest {
     }
 
     @Test fun cadastroManual() {
+        Ajustes(ctx).enviarMensagem = true
         tela.onNodeWithContentDescription("Nova OS").performClick()
         tela.onNodeWithText("Salvar OS").performScrollTo().performClick()
         tela.onNodeWithText("Informe o endereço").assertExists()
@@ -220,6 +222,39 @@ class AppTest {
         tela.onNodeWithText("Salvar").performClick(); esperar("Reabrir OS")
         assertEquals(Situacao.CONCLUIDA, banco.ordem(a)!!.situacao); assertEquals("Equipe 1", banco.ordem(a)!!.equipe)
         assertEquals(0, posicoes(banco.ordens())[b]); assertTrue(banco.ordem(b)!!.iniciadaEm > 0)
+    }
+
+    @Test fun despachaSemMensagemEAltaPrimeiro() {
+        val t = System.currentTimeMillis()
+        banco.salvar(Ordem(numero = "B1", prioridade = "Baixa", endereco = "Rua A, 1", criadaEm = t), "x"); val a = banco.salvar(Ordem(numero = "A1", prioridade = "ALTA", tipo = "Vistoria técnica", endereco = "Rua B, 1", criadaEm = t - 9_000_000), "x")
+        banco.salvar(Ordem(numero = "M1", prioridade = "Média", endereco = "Rua C, 1", criadaEm = t - 60_000), "x")
+        esperar("Prioridade alta: 1"); foto("15-prioridade"); tela.onNodeWithText("Demais: 2").assertExists(); tela.onNodeWithText("PRIORIDADE ALTA").assertExists()
+        assertTrue(tela.onNodeWithText("A1").fetchSemanticsNode().positionInRoot.y < tela.onNodeWithText("B1").fetchSemanticsNode().positionInRoot.y)
+        tela.onNodeWithText("A1").performClick(); esperar("Despachar para"); shadowOf(tela.activity).let { while (it.nextStartedActivity != null) Unit }
+        tela.onNodeWithText("Equipe 1", substring = true).performScrollTo().performClick(); esperar("Marcar como concluída")
+        assertNull("não abre o WhatsApp", shadowOf(tela.activity).nextStartedActivity); tela.onNodeWithText("Você enviou a OS?").assertDoesNotExist()
+        assertEquals(Situacao.DESPACHADA, banco.ordem(a)!!.situacao); tela.onNodeWithText("Trocar de equipe").assertExists()
+    }
+
+    @Test fun relatorioNaTela() {
+        val t = System.currentTimeMillis()
+        banco.salvar(Ordem(numero = "R1", endereco = "Rua A, 1", prioridade = "Alta", situacao = Situacao.CONCLUIDA, equipe = "Equipe 1", criadaEm = t - 3_000, despachadaEm = t - 2_000, iniciadaEm = t - 2_000, encerradaEm = t), "x")
+        banco.salvar(Ordem(numero = "R2", endereco = "Rua A, 2"), "x"); banco.salvar(Ordem(numero = "R3", endereco = "Rua A, 3", remetente = SIMULACAO), "x")
+        esperar("Novas (2)"); tela.onNodeWithContentDescription("Abrir relatório").performClick(); tela.onNodeWithText("Fechamento do dia").performClick()
+        esperar("Fechamento de"); foto("16-relatorio"); tela.onNodeWithText("1 abertas · 1 fechadas · 0 em aberto").assertExists()
+        tela.onNodeWithText("Incluir simulações").performClick(); tela.waitForIdle()
+        tela.onNodeWithText("Copiar").performScrollTo().performClick()
+        val c = ctx.getSystemService(android.content.ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.toString()
+        assertTrue(c, "Abertas no período: 3\nFechadas no período: 1\nEm aberto no fim: 2" in c)
+    }
+
+    @Test fun leituraParadaReligaSemPerderNada() {
+        val pm = ctx.packageManager; val servico = android.content.ComponentName(ctx, GroupListener::class.java)
+        GroupListener.religar(ctx); if (BuildConfig.LEITURA) assertEquals(android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, pm.getComponentEnabledSetting(servico))
+        Ajustes(ctx).grupo = "Entrada OS"
+        GroupListener.tratar(ctx, aviso("Entrada OS Nova", 1L to os1)); assertEquals(0, banco.ordens().size); assertEquals("Entrada OS Nova", Ajustes(ctx).grupoParecido)
+        GroupListener.tratar(ctx, aviso("Família", 1L to "nome: a\nend: b\ntel: c")); assertEquals("Entrada OS Nova", Ajustes(ctx).grupoParecido)
+        GroupListener.tratar(ctx, aviso("Entrada OS", 1L to os1)); assertEquals(1, banco.ordens().size); assertEquals("", Ajustes(ctx).grupoParecido)
     }
 
     @Test fun respondeCitando() {

@@ -9,6 +9,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -51,11 +52,12 @@ fun Confirmar(titulo: String, texto: String, sim: String, nao: String, aoNegar: 
 fun MudarSituacao(quantas: Int, fechar: () -> Unit, escolher: (Situacao, String) -> Unit) {
     val context = LocalContext.current
     val equipes = remember { Ajustes(context).equipes }
+    val enviar = remember { Ajustes(context).enviarMensagem }
     AlertDialog(
         onDismissRequest = fechar, title = { Text(if (quantas == 1) "Mudar situação" else "Mudar situação de $quantas OS") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(4.dp)) {
-                Text("Nada é enviado no WhatsApp.", style = MaterialTheme.typography.bodyMedium)
+                if (enviar) Text("Nada é enviado no WhatsApp.", style = MaterialTheme.typography.bodyMedium)
                 for (e in equipes) OutlinedButton({ escolher(Situacao.DESPACHADA, e.nome) }, Modifier.fillMaxWidth()) { Text("Despachar para ${e.nome}") }
                 for ((s, n) in listOf(Situacao.CONCLUIDA to "Concluída", Situacao.CANCELADA to "Cancelada", Situacao.NOVA to "Voltar para Novas"))
                     OutlinedButton({ escolher(s, "") }, Modifier.fillMaxWidth()) { Text(n) }
@@ -76,6 +78,7 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
     val (o, eventos, posicao) = dados ?: return
     val agora by agoraMesmo()
     val equipes = remember { Ajustes(context).equipes }
+    val enviaMensagem = remember { Ajustes(context).enviarMensagem }
     val sugestoes by doBanco<List<Sugestao>?>(o, null) { b -> sugerirEquipes(o, equipes, b.ordens(), Mapa.de(context)) }
 
     TelaBase(o.titulo, voltar, {
@@ -86,7 +89,7 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
         LinhaDeTempos(o, agora, posicao)
         if (o.simulada) Aviso(Icons.Default.Info, "Simulação: não é uma ocorrência real.")
         if (o.situacao == Situacao.CONFERIR) Aviso(Icons.Default.Warning, o.alerta.ifBlank { "Confira os dados antes de despachar." })
-        Campo("Prioridade", o.prioridade, if (o.ordemDePrioridade < 2) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+        if (o.alta) SeloPrioridade(o) else Campo("Prioridade", o.prioridade)
         Campo("Tipo de ocorrência", o.tipo)
         if (o.endereco.isNotBlank()) {
             SelectionContainer { Text(o.enderecoCompleto, style = MaterialTheme.typography.headlineSmall) }
@@ -110,8 +113,8 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
                     Button({ banco.mudar(listOf(id), Situacao.CONCLUIDA) }, Modifier.fillMaxWidth()) {
                         Icon(Icons.Default.Check, null); Spacer(Modifier.width(8.dp)); Text("Marcar como concluída")
                     }
-                Secao(if (o.situacao == Situacao.NOVA) "Despachar para" else "Enviar de novo ou trocar de equipe")
-                val lista = sugestoes ?: equipes.map { Sugestao(it, null, false, "", 0) }
+                Secao(if (o.situacao == Situacao.NOVA) "Despachar para" else if (enviaMensagem) "Enviar de novo ou trocar de equipe" else "Trocar de equipe")
+                val lista = (sugestoes ?: equipes.map { Sugestao(it, null, false, "", 0) }).filter { enviaMensagem || o.situacao == Situacao.NOVA || it.equipe.nome != o.equipe }
                 val comDistancia = lista.any { it.km != null }
                 if (sugestoes != null) Text(
                     if (comDistancia) "Da mais próxima para a mais distante, em linha reta, a partir da última OS da fila de cada equipe." else "Ainda não sei quem está mais perto: não localizei o endereço ou falta a posição das equipes.",
@@ -129,13 +132,13 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
                             ).filter { it.isNotEmpty() }.joinToString(" · ")
                             if (detalhe.isNotEmpty()) Text(detalhe, style = MaterialTheme.typography.bodySmall)
                         }
-                        Icon(Icons.AutoMirrored.Filled.Send, null)
+                        Icon(if (enviaMensagem) Icons.AutoMirrored.Filled.Send else Icons.AutoMirrored.Filled.ArrowForward, null)
                     }
                     if (o.situacao == Situacao.NOVA && (i == 0 || !comDistancia)) Button(enviar, Modifier.fillMaxWidth().heightIn(min = 52.dp), content = conteudo)
                     else OutlinedButton(enviar, Modifier.fillMaxWidth(), content = conteudo)
                 }
                 TextButton(verEquipes) { Text("Ver equipes e informar posição") }
-                TextButton({ mudando = true }) { Text("Mudar situação sem enviar") }
+                TextButton({ mudando = true }) { Text(if (enviaMensagem) "Mudar situação sem enviar" else "Mudar situação") }
                 TextButton({ cancelando = true }) { Text("Cancelar OS") }
             }
             Situacao.CONCLUIDA, Situacao.CANCELADA ->

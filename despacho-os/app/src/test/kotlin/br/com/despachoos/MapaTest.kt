@@ -81,6 +81,21 @@ class MapaTest {
         assertEquals(1, r[0].concluidasHoje); assertEquals(30 * min, r[0].mediaHoje); assertNull(r[1].mediaHoje)
     }
 
+    @Test fun contasDoRelatorio() {
+        val h = 3_600_000L; val de = 100 * h; val ate = 124 * h - 1; val agora = 110 * h
+        fun o(s: Situacao, criada: Long, fim: Long = 0, p: String = "", e: String = "") = Ordem(situacao = s, criadaEm = criada, encerradaEm = fim, prioridade = p, equipe = e, despachadaEm = if (e.isEmpty()) 0 else criada + h, iniciadaEm = if (e.isEmpty()) 0 else criada + h)
+        val l = listOf(
+            o(Situacao.CONCLUIDA, 90 * h, 102 * h, "Alta", "A"), o(Situacao.CONCLUIDA, 101 * h, 104 * h, "", "A"), o(Situacao.CONCLUIDA, 80 * h, 95 * h, "", "B"),
+            o(Situacao.NOVA, 105 * h, p = "URGENTE"), o(Situacao.DESPACHADA, 106 * h, e = "B"), o(Situacao.CANCELADA, 103 * h, 104 * h), o(Situacao.CONFERIR, 107 * h),
+        )
+        val r = relatorio(l, listOf("A", "B"), de, ate, agora)
+        assertEquals(listOf(4, 2, 1, 2), listOf(r.abertas, r.fechadas, r.canceladas, r.pendentes)); assertEquals(listOf(1, 1, 1), listOf(r.altasAbertas, r.altasFechadas, r.altasPendentes)); assertEquals(1, r.conferir)
+        assertEquals(listOf(LinhaDaEquipe("A", 2, (11 * h + 2 * h) / 2, 0), LinhaDaEquipe("B", 0, null, 1)), r.equipes); assertEquals(h, r.mediaEspera)
+        // Período passado: conta o que estava aberto naquele momento, mesmo que já tenha sido fechado.
+        val antes = relatorio(l, listOf("A", "B"), 76 * h, 100 * h - 1, agora); assertEquals(listOf(2, 1, 1), listOf(antes.abertas, antes.fechadas, antes.pendentes))
+        assertEquals(listOf(0, 0, 1, 1, 2, 3), listOf("Urgente", "Muito alta", "ALTA", "Prioridade alta!", "Média", "baixa").map { Ordem(prioridade = it).ordemDePrioridade })
+    }
+
     /** Com a base de verdade, quando gerada. */
     @Test fun ruasReais() {
         val f = File("src/main/assets/poa.bin"); assumeTrue(f.exists())

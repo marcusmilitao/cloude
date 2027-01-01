@@ -84,6 +84,7 @@ private fun OrdensDaEquipe(x: Resumo, agora: Long, abrir: (Long) -> Unit) {
     x.fila.forEachIndexed { i, o -> OutlinedCard({ abrir(o.id) }, Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
             if (i > 0 && i == x.fila.lastIndex) Text("Última da fila: a próxima OS parte daqui", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            SeloPrioridade(o)
             Text(o.endereco.ifBlank { o.titulo }, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (o.tipo.isNotBlank()) Text(o.tipo, style = MaterialTheme.typography.bodySmall)
             LinhaDeTempos(o, agora, i)

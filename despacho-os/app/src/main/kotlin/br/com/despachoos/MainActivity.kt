@@ -3,6 +3,8 @@ package br.com.despachoos
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -36,10 +38,16 @@ class MainActivity : ComponentActivity() {
         receber(intent)
     }
 
+    private val fila = Handler(Looper.getMainLooper())
+
     override fun onResume() {
         super.onResume()
-        GroupListener.religar(this)
+        Vigia.agendar(this)
+        if (GroupListener.ligado.value) GroupListener.verificar(this)
+        else fila.postDelayed({ GroupListener.verificar(applicationContext) }, GroupListener.TOLERANCIA)
     }
+
+    override fun onPause() { fila.removeCallbacksAndMessages(null); super.onPause() }
 
     private fun receber(i: Intent) {
         if (i.action == Intent.ACTION_SEND || i.action == Intent.ACTION_SEND_MULTIPLE) {
@@ -97,10 +105,17 @@ fun App(compartilhado: String?, conversa: Uri?, consumido: () -> Unit) {
     val context = LocalContext.current
     val ajustes = remember { Ajustes(context) }
     var pendente by remember { mutableStateOf(ajustes.pendente) }
+    val entregar = { ordem: Long, equipe: String ->
+        val banco = Banco.de(context)
+        val n = banco.mudar(listOf(ordem), Situacao.DESPACHADA, equipe)
+        Toast.makeText(context, if (n == 1) "$equipe: ${banco.ordem(ordem)?.situacaoNaFila(posicoes(banco.ordens())[ordem])}" else "A situação da OS não mudou", Toast.LENGTH_LONG).show()
+    }
     val despachar = { o: Ordem, e: Equipe ->
-        ajustes.pendente = Pendente(o.id, e.nome)
-        if (!context.enviarParaEquipe(o, e)) ajustes.pendente = null
-        pendente = ajustes.pendente
+        if (!ajustes.enviarMensagem) entregar(o.id, e.nome) else {
+            ajustes.pendente = Pendente(o.id, e.nome)
+            if (!context.enviarParaEquipe(o, e)) ajustes.pendente = null
+            pendente = ajustes.pendente
+        }
     }
 
     val tela = pilha.last()
@@ -125,8 +140,7 @@ fun App(compartilhado: String?, conversa: Uri?, consumido: () -> Unit) {
         else Confirmar(
             "Você enviou a OS?", "${o.titulo}\n${o.endereco}\n\nConfirme só se a mensagem para ${p.equipe} saiu no WhatsApp.", "Sim, enviei", "Não enviei", fechar, fechaFora = false,
         ) {
-            val n = banco.mudar(listOf(p.ordem), Situacao.DESPACHADA, p.equipe)
-            Toast.makeText(context, if (n == 1) "${p.equipe}: ${banco.ordem(p.ordem)?.situacaoNaFila(posicoes(banco.ordens())[p.ordem])}" else "A situação da OS não mudou", Toast.LENGTH_LONG).show()
+            entregar(p.ordem, p.equipe)
             fechar()
         }
     }

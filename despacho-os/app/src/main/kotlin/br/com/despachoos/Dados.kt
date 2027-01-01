@@ -50,7 +50,12 @@ data class Ordem(
     val enderecoCompleto get() = listOf(endereco, bairro.takeIf { it.isNotBlank() && norm(it) !in norm(endereco) }, cidade.takeIf { norm(it) !in norm(endereco) })
         .filterNotNull().filter { it.isNotBlank() }.joinToString(", ")
 
-    val ordemDePrioridade get() = when (norm(prioridade).trim()) { "urgente", "emergencia", "altissima", "muito alta" -> 0; "alta" -> 1; "baixa" -> 3; else -> 2 }
+    val ordemDePrioridade get() = norm(prioridade).split(Regex("[^a-z]+")).let { p ->
+        if (p.any { it in setOf("urgente", "urgencia", "emergencia", "altissima") } || "muito" in p && "alta" in p) 0 else if ("alta" in p) 1 else if ("baixa" in p) 3 else 2
+    }
+    val emAberto get() = situacao != Situacao.CONCLUIDA && situacao != Situacao.CANCELADA
+    /** Alta ou acima. */
+    val alta get() = ordemDePrioridade < 2
 
     fun com(l: Lido) = copy(
         numero = l.numero, cliente = l.cliente, telefone = l.telefone, endereco = l.endereco, bairro = l.bairro, cidade = l.cidade,
@@ -287,6 +292,23 @@ class Ajustes(context: Context) {
     var limiteAtendimento: Int
         get() = p.getInt("limite_atendimento", 0)
         set(v) = p.edit { putInt("limite_atendimento", v) }
+
+    /** Com isto desligado, despachar só muda a OS no app, sem abrir o WhatsApp. */
+    var enviarMensagem: Boolean
+        get() = p.getBoolean("enviar_mensagem", false)
+        set(v) = p.edit { putBoolean("enviar_mensagem", v) }
+
+    /** Última notificação do WhatsApp, de qualquer conversa: mostra se a leitura está viva mesmo com o grupo quieto. */
+    var ultimoAviso: Long
+        get() = p.getLong("ultimo_aviso", 0)
+        set(v) = p.edit { putLong("ultimo_aviso", v) }
+    var ultimaFalha: Long
+        get() = p.getLong("ultima_falha", 0)
+        set(v) = p.edit { putLong("ultima_falha", v) }
+    /** Outro grupo em que chegou um comunicado; vazio se não houve. */
+    var grupoParecido: String
+        get() = p.getString("grupo_parecido", "")!!
+        set(v) { if (v != grupoParecido) p.edit { putString("grupo_parecido", v) } }
 
     var ultimaLeitura: Long
         get() = p.getLong("ultima", 0)

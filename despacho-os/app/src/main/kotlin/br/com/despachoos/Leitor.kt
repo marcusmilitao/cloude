@@ -166,6 +166,8 @@ object Leitor {
         return cabecalhos.any { it in n } || rotulo.findAll(n).map { m -> m.groupValues.drop(1).indexOfFirst { it.isNotEmpty() } }.distinct().count() >= 3
     }
 
+    fun temCabecalho(original: String): Boolean = norm(original.replace(Regex("[*_~`\u200e\u200f]"), "")).let { n -> cabecalhos.any { it in n } }
+
     private val cabecalhos = setOf("despacho de ocorrencias", "despacho de ocorrencia")
 
     /** "Rua Tal 170 Santa Rosa de Lima": nome no fim, sem vírgula, depois do número da casa. */
