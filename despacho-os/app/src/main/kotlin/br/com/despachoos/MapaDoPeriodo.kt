@@ -114,7 +114,7 @@ fun desenharMapa(ordens: List<Ordem>, titulo: String, mapa: Mapa): MapaDoPeriodo
 
 /** Uma equipe na comparação de um despacho. [de] nulo: não se sabe onde ela está. [origem] é o endereço para abrir no Google Maps. */
 data class Trajeto(val equipe: String, val de: Lugar?, val origem: String, val detalhe: String) {
-    /** "(Equipe 2) Praia de Belas 1000" */
+    /** "(Equipe 2) Rua Tal, 100" */
     val nome get() = "($equipe) " + origem.removeSuffix(", $PORTO_ALEGRE").ifBlank { "posição desconhecida" }
 }
 
