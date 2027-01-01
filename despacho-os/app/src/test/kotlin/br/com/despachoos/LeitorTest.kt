@@ -1,0 +1,62 @@
+package br.com.despachoos
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class LeitorTest {
+    @Test fun mensagemComRotulos() {
+        val l = Leitor.ler("*OS:* 4521\n*Cliente:* Maria Souza\n*Endereço:* Av. Ipiranga, 1200 - Azenha\n*Telefone:* (51) 99876-5432\n*Serviço:* Troca de medidor\n*Ref:* portão azul")
+        assertEquals("4521", l.numero); assertEquals("Maria Souza", l.cliente); assertEquals("(51) 99876-5432", l.telefone)
+        assertEquals("Av. Ipiranga, 1200 - Azenha (portão azul)", l.endereco); assertEquals("Azenha", l.bairro)
+        assertEquals("Troca de medidor", l.servico); assertEquals("", l.alerta)
+    }
+
+    @Test fun mensagemLivre() {
+        val l = Leitor.ler("Bom dia pessoal\nOS 889 - vazamento na Rua dos Andradas 1001, Centro Histórico\nfalar com João 51 98888-7777")
+        assertEquals("889", l.numero); assertEquals("Rua dos Andradas 1001, Centro Histórico", l.endereco)
+        assertEquals("Centro Histórico", l.bairro); assertEquals("51 98888-7777", l.telefone)
+        assertEquals("vazamento\nfalar com João", l.servico); assertEquals("", l.alerta)
+    }
+
+    @Test fun tudoNaMesmaLinha() {
+        val l = Leitor.ler("Cliente: Ana End: Rua Silva Só, 55 Bairro: Santa Cecília Fone: 3333-4444 Problema: sem luz")
+        assertEquals("Ana", l.cliente); assertEquals("Rua Silva Só, 55", l.endereco)
+        assertEquals("Santa Cecília", l.bairro); assertEquals("3333-4444", l.telefone); assertEquals("sem luz", l.servico)
+    }
+
+    @Test fun valorNaLinhaDeBaixo() {
+        val l = Leitor.ler("Endereço:\nRua Padre Cacique, 2000\nServiço:\nPoda")
+        assertEquals("Rua Padre Cacique, 2000", l.endereco); assertEquals("Poda", l.servico)
+    }
+
+    @Test fun frasesDepoisDoEndereco() {
+        val l = Leitor.ler("Av Assis Brasil, 3500. Cliente sem internet desde ontem")
+        assertEquals("Av Assis Brasil, 3500", l.endereco); assertEquals("Cliente sem internet desde ontem", l.servico)
+    }
+
+    @Test fun foraDePortoAlegre() {
+        for (t in listOf("Rua A, 10 - Canoas/RS", "Endereço: Rua A, 10, Viamão", "Endereço: Rua A, 10\nCidade: Gravataí", "Rua A, 10, CEP 92010-000"))
+            assertTrue(t, Leitor.ler(t).foraDaArea)
+        for (t in listOf("Rua Viamão, 10", "Rua A, 10 - Porto Alegre/RS", "Rua A, 10, CEP 90010-000", "Av. Alvorada, 30 - Sarandi", "Rua A, 10, POA"))
+            assertFalse(t, Leitor.ler(t).foraDaArea)
+    }
+
+    @Test fun conversaNaoViraOs() {
+        for (t in listOf("Bom dia", "ok, obrigado", "📷 Foto", "chego às 10", "os meninos já foram", "")) assertNotEquals(t, "", Leitor.ler(t).alerta)
+        assertEquals("", Leitor.ler("os meninos já foram").numero)
+    }
+
+    @Test fun maisDeUmEndereco() =
+        assertEquals("A mensagem parece ter mais de um endereço", Leitor.ler("Endereço: Rua A, 1\nEndereço: Rua B, 2").alerta)
+
+    @Test fun tituloDoGrupo() {
+        for (t in listOf("OS Entrada", "os entrada", "OS Entrada (3 mensagens)", "OS Entrada (2 mensagens): Ana", "OS Entrada: Ana", "Ana @ OS Entrada")) assertTrue(t, mesmoGrupo(t, "OS Entrada"))
+        for (t in listOf("OS Entrada Norte", "Ana", "OS", "OS Entrada (antigo)")) assertFalse(t, mesmoGrupo(t, "OS Entrada"))
+        assertFalse(mesmoGrupo("", "")); assertEquals("OS Entrada", limparTitulo("OS Entrada (3 mensagens)"))
+    }
+
+    @Test fun telefoneParaWhats() {
+        assertEquals("5551998765432", foneWhats("(51) 99876-5432")); assertEquals("5551998765432", foneWhats("99876-5432"))
+        assertEquals("5551998765432", foneWhats("+55 51 99876-5432"))
+    }
+}

@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Despacho OS</string>
+    <color name="marca">#0B4F6C</color>
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

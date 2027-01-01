@@ -1,0 +1,94 @@
+package br.com.despachoos
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+class MainActivity : ComponentActivity() {
+    /** Texto recebido pelo "Compartilhar" do WhatsApp, à espera de virar OS. */
+    private val compartilhado = mutableStateOf<String?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        if (savedInstanceState == null) receber(intent)
+        setContent { Tema { App(compartilhado.value) { compartilhado.value = null } } }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        receber(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        GroupListener.religar(this)
+    }
+
+    private fun receber(i: Intent) {
+        if (i.action == Intent.ACTION_SEND) i.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }?.let { compartilhado.value = it }
+    }
+}
+
+private val claro = lightColorScheme(
+    primary = Color(0xFF0B4F6C), onPrimary = Color.White, primaryContainer = Color(0xFFD2E9F3), onPrimaryContainer = Color(0xFF062C3D),
+    secondaryContainer = Color(0xFFDCE9EF), onSecondaryContainer = Color(0xFF12323F),
+    background = Color(0xFFF4F7F9), onBackground = Color(0xFF17232A), surface = Color(0xFFF4F7F9), onSurface = Color(0xFF17232A),
+    surfaceVariant = Color(0xFFE3EAEE), onSurfaceVariant = Color(0xFF47575F), surfaceContainerLow = Color.White, surfaceContainer = Color.White,
+    surfaceContainerHigh = Color.White, surfaceContainerHighest = Color(0xFFE9EFF2),
+    tertiaryContainer = Color(0xFFFFE3C2), onTertiaryContainer = Color(0xFF5A3200), outline = Color(0xFF76868E), outlineVariant = Color(0xFFCAD5DA),
+)
+private val escuro = darkColorScheme(
+    primary = Color(0xFF8FCDE6), onPrimary = Color(0xFF00344A), primaryContainer = Color(0xFF0B4F6C), onPrimaryContainer = Color(0xFFD2E9F3),
+    secondaryContainer = Color(0xFF2A4754), onSecondaryContainer = Color(0xFFD5E7EF),
+    background = Color(0xFF0F171B), surface = Color(0xFF0F171B), surfaceContainerLow = Color(0xFF192328), surfaceContainer = Color(0xFF192328),
+    surfaceContainerHigh = Color(0xFF202C32), tertiaryContainer = Color(0xFF5A3A12), onTertiaryContainer = Color(0xFFFFDDB3),
+)
+
+@Composable
+fun Tema(conteudo: @Composable () -> Unit) = MaterialTheme(if (isSystemInDarkTheme()) escuro else claro, content = conteudo)
+
+/** Recarrega do banco sempre que algo é gravado, inclusive pela leitura do grupo. */
+@Composable
+fun <T> doBanco(chave: Any?, inicial: T, ler: (Banco) -> T): State<T> {
+    val banco = Banco.de(LocalContext.current)
+    val versao by banco.versao.collectAsState()
+    return produceState(inicial, chave, versao) { value = withContext(Dispatchers.IO) { ler(banco) } }
+}
+
+@Composable
+fun App(compartilhado: String?, consumido: () -> Unit) {
+    // Cada tela é "nome" ou "nome/id"; a última é a visível.
+    var pilha by rememberSaveable { mutableStateOf(listOf("inicio")) }
+    var rascunho by rememberSaveable { mutableStateOf("") }
+    val abrir = { t: String -> pilha = pilha + t }
+    val voltar = { if (pilha.size > 1) pilha = pilha.dropLast(1) }
+
+    LaunchedEffect(compartilhado) {
+        if (compartilhado != null) { rascunho = compartilhado; pilha = listOf("inicio", "nova"); consumido() }
+    }
+    BackHandler(pilha.size > 1) { voltar() }
+
+    val tela = pilha.last()
+    val id = tela.substringAfter('/', "0").toLong()
+    key(tela, if (tela == "nova") rascunho else "") {
+        when (tela.substringBefore('/')) {
+            "nova" -> TelaEditar(0, rascunho, voltar) { pilha = listOf("inicio", "ordem/$it") }
+            "editar" -> TelaEditar(id, "", voltar) { voltar() }
+            "ordem" -> TelaOrdem(id, voltar) { abrir("editar/$id") }
+            "ajustes" -> TelaAjustes(voltar)
+            else -> TelaInicio({ abrir("ordem/$it") }, { rascunho = ""; abrir("nova") }, { abrir("ajustes") })
+        }
+    }
+}
