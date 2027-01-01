@@ -84,6 +84,13 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
     val velocidade = remember { Ajustes(context).velocidade }
     val sugestoes by doBanco<List<Sugestao>?>(o, null) { b -> sugerirEquipes(o, equipes, b.ordens(), Mapa.de(context)) }
 
+    val juntas = remember(o.mensagem) { Leitor.separar(o.mensagem).ocorrencias.size }
+    var separando by rememberSaveable { mutableStateOf(false) }
+    val chave = remember { Ajustes(context).chaveRotas }
+    // Só consulta para decidir um despacho; repete apenas se algum dos pontos mudar.
+    val consulta = sugestoes?.takeIf { chave.isNotEmpty() && o.situacao == Situacao.NOVA }?.map { Triple(it.equipe.nome, it.de, it.para) }?.sortedBy { it.first }
+    val rotas by produceState<Pair<Any, Map<String, Rota>>?>(null, consulta) { if (consulta != null) value = consulta to Rotas.calcular(sugestoes!!, chave) }
+
     TelaBase(o.titulo, voltar, {
         IconButton(editar) { Icon(Icons.Default.Edit, "Editar") }
         IconButton({ excluindo = true }) { Icon(Icons.Default.Delete, "Excluir") }
@@ -94,7 +101,11 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
             SeloReferencia()
             Text("A próxima OS mede a distância da ${o.equipe} a partir daqui. Um novo despacho leva a etiqueta; para trocar antes, abra outra OS da equipe.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else if (o.situacao == Situacao.DESPACHADA) OutlinedButton({ banco.usarComoReferencia(id) }) { Icon(Icons.Default.LocationOn, null); Spacer(Modifier.width(8.dp)); Text("Usar como referência de distância") }
-        if (o.simulada) Aviso(Icons.Default.Info, "Simulação: não é uma ocorrência real.")
+        if (o.simulada) Aviso(Icons.Default.Info, "Teste: não é uma ocorrência real.")
+        if (juntas > 1) {
+            Aviso(Icons.Default.Warning, "Esta OS juntou $juntas ocorrências numa só. Separe para cada uma aparecer na lista.")
+            Button({ separando = true }, Modifier.fillMaxWidth()) { Text("Separar em $juntas OS") }
+        }
         if (o.situacao == Situacao.CONFERIR) Aviso(Icons.Default.Warning, o.alerta.ifBlank { "Confira os dados antes de despachar." })
         if (o.alta) SeloPrioridade(o) else Campo("Prioridade", o.prioridade)
         Campo("Tipo de ocorrência", o.tipo)
@@ -121,10 +132,15 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
                         Icon(Icons.Default.Check, null); Spacer(Modifier.width(8.dp)); Text("Marcar como concluída")
                     }
                 Secao(if (o.situacao == Situacao.NOVA) "Despachar para" else if (enviaMensagem) "Enviar de novo ou trocar de equipe" else "Trocar de equipe")
-                val lista = (sugestoes ?: equipes.map { Sugestao(it, null, false, "", 0) }).filter { enviaMensagem || o.situacao == Situacao.NOVA || it.equipe.nome != o.equipe }
+                val porRota = rotas?.takeIf { it.first == consulta }?.second.orEmpty()
+                // Espera a resposta antes de mostrar, para os botões não trocarem de lugar debaixo do dedo.
+                val consultando = consulta != null && rotas?.first != consulta && sugestoes!!.any { it.km != null }
+                if (consultando) { Text("Consultando o trânsito…"); LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                fun minutos(s: Sugestao) = porRota[s.equipe.nome]?.minutos ?: s.km?.let { minutosDeDeslocamento(it, velocidade) }
+                val lista = if (consultando) emptyList() else (sugestoes ?: equipes.map { Sugestao(it, null, false, "", 0) }).sortedBy { if (porRota.isEmpty()) 0 else minutos(it) ?: Int.MAX_VALUE }.filter { enviaMensagem || o.situacao == Situacao.NOVA || it.equipe.nome != o.equipe }
                 val comDistancia = lista.any { it.km != null }
-                if (sugestoes != null) Text(
-                    if (comDistancia) "Da mais próxima para a mais distante, com tempo estimado de carro e distância em linha reta, a partir da OS de referência de cada equipe." + if (o.alta) " Prioridade alta fura a fila." else "" else "Ainda não sei quem está mais perto: não localizei o endereço ou falta a posição das equipes.",
+                if (sugestoes != null && !consultando) Text(
+                    if (comDistancia) (if (porRota.isNotEmpty()) "Da que chega antes para a que demora mais, pelas ruas e com o trânsito de agora (TomTom), a partir da OS de referência de cada equipe. Com ~ é estimativa." else "Da mais próxima para a mais distante, a partir da OS de referência de cada equipe. Tempo e distância pelas ruas são estimados." + if (consulta != null) " O serviço de rotas não respondeu." else "") + if (o.alta) " Prioridade alta fura a fila." else "" else "Ainda não sei quem está mais perto: não localizei o endereço ou falta a posição das equipes.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 lista.forEachIndexed { i, s ->
@@ -132,9 +148,9 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
                     val enviar = { despachar(o, e) }
                     val conteudo: @Composable RowScope.() -> Unit = {
                         Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
-                            Text(e.nome + if (i == 0 && s.km != null) " · mais próxima" else "", style = MaterialTheme.typography.titleMedium)
+                            Text(e.nome + if (i == 0 && s.km != null) (if (porRota.isNotEmpty()) " · chega antes" else " · mais próxima") else "", style = MaterialTheme.typography.titleMedium)
                             val detalhe = if (sugestoes == null) "" else listOf(
-                                s.km?.let { "~${minutosDeDeslocamento(it, velocidade)} min · " + (if (s.exato) "" else "cerca de ") + distancia(it) }.orEmpty(), s.motivo.ifEmpty { "posição desconhecida" },
+                                (porRota[e.nome]?.let { "${it.minutos} min · ${distancia(it.km)}" } ?: s.km?.let { "~${minutosDeDeslocamento(it, velocidade)} min · ~${distancia(kmPelasRuas(it))}" })?.let { it + if (s.exato) "" else " (endereço aproximado)" }.orEmpty(), s.motivo.ifEmpty { "posição desconhecida" },
                                 if (o.situacao == Situacao.DESPACHADA && o.equipe == e.nome) "equipe atual" else if (s.abertas == 0) "livre" else "entra como aguardando ${s.entra}" + if (s.entra < s.abertas) ", na frente de ${s.abertas - s.entra}" else "",
                             ).filter { it.isNotEmpty() }.joinToString(" · ")
                             if (detalhe.isNotEmpty()) Text(detalhe, style = MaterialTheme.typography.bodySmall)
@@ -161,7 +177,7 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
         for (e in eventos) Text("${dataHora(e.quando)}  ${e.texto}", style = MaterialTheme.typography.bodyMedium)
         if (o.mensagem.isNotBlank()) {
             Secao("Mensagem original")
-            Text(listOf(o.remetente, dataHora(o.criadaEm)).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(listOf(if (o.simulada) "Teste" else o.remetente, dataHora(o.criadaEm)).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Surface(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, MaterialTheme.colorScheme.surfaceVariant) {
                 SelectionContainer { Text(o.mensagem, Modifier.padding(12.dp)) }
             }
@@ -169,6 +185,10 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
     }
 
     if (mudando) MudarSituacao(1, { mudando = false }) { s, equipe -> banco.mudar(listOf(id), s, equipe); mudando = false }
+    if (separando) Confirmar("Separar em $juntas OS?", "Esta fica só com a própria ocorrência, relida da mensagem original. As outras entram na lista, menos as que já estão no app. O que não parecer ocorrência fica no histórico desta.", "Separar", "Voltar", { separando = false }) {
+        val n = banco.separar(id, Ajustes(context).grupo); separando = false
+        android.widget.Toast.makeText(context, if (n == 0) "Separada. As outras já estavam no app." else "Separada. Entraram mais $n OS.", android.widget.Toast.LENGTH_LONG).show()
+    }
     if (cancelando) Confirmar("Cancelar esta OS?", "Ela vai para a aba Canceladas e pode ser reaberta. A equipe não é avisada.", "Cancelar OS", "Voltar", { cancelando = false }) {
         banco.mudar(listOf(id), Situacao.CANCELADA); cancelando = false
     }
@@ -220,7 +240,9 @@ private fun Ordem.emCampos() = listOf(prioridade, data, tipo, numero, protocolo1
 fun TelaEditar(id: Long, rascunho: String, voltar: () -> Unit, salvo: (Long) -> Unit) {
     val context = LocalContext.current
     val banco = Banco.de(context)
-    val base = remember { if (id != 0L) banco.ordem(id) ?: Ordem() else Ordem(mensagem = rascunho).let { if (rascunho.isBlank()) it else it.com(Leitor.ler(rascunho)) } }
+    var varias by remember { mutableStateOf(if (id == 0L) Leitor.separar(rascunho).takeIf { it.ocorrencias.size > 1 } else null) }
+    fun lida(t: String) = (Leitor.separar(t).ocorrencias.singleOrNull()?.texto ?: t).let { Ordem(mensagem = it).com(Leitor.ler(it)) }
+    val base = remember { if (id != 0L) banco.ordem(id) ?: Ordem() else if (rascunho.isBlank() || varias != null) Ordem() else lida(rascunho) }
     var c by rememberSaveable { mutableStateOf(base.emCampos()) }
     var cidade by rememberSaveable { mutableStateOf(base.cidade) }
     var situacao by rememberSaveable { mutableStateOf<String?>(null) } // "SITUACAO|equipe"; nulo: não muda
@@ -247,8 +269,9 @@ fun TelaEditar(id: Long, rascunho: String, voltar: () -> Unit, salvo: (Long) -> 
         if (id == 0L) OutlinedButton({
             val texto = context.getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
             if (texto.isBlank()) erro = "Copie a mensagem no WhatsApp primeiro" else {
-                val lida = Ordem(mensagem = texto).com(Leitor.ler(texto))
-                c = lida.emCampos(); cidade = lida.cidade; erro = ""
+                erro = ""
+                varias = Leitor.separar(texto).takeIf { it.ocorrencias.size > 1 }
+                if (varias == null) lida(texto).let { c = it.emCampos(); cidade = it.cidade }
             }
         }, Modifier.fillMaxWidth()) { Icon(Icons.Default.ContentPaste, null); Spacer(Modifier.width(8.dp)); Text("Colar mensagem do WhatsApp") }
         if (cidadeAtual != PORTO_ALEGRE) Aviso(Icons.Default.Warning, "O endereço parece ser de outra cidade: $cidadeAtual")
@@ -274,6 +297,20 @@ fun TelaEditar(id: Long, rascunho: String, voltar: () -> Unit, salvo: (Long) -> 
         if (c[10].isNotBlank()) {
             Secao("Mensagem original")
             Surface(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, MaterialTheme.colorScheme.surfaceVariant) { Text(c[10], Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium) }
+        }
+    }
+    varias?.let { v ->
+        val lidas = remember(v) { val k = banco.conhecidas(); v.ocorrencias.map { p -> Leitor.ler(p.texto).let { it to k.tem(it.numero, it.protocolo156, p.texto) } } }
+        val novas = lidas.count { !it.second }
+        Confirmar(
+            "Encontrei ${lidas.size} ocorrências",
+            lidas.take(8).joinToString("\n\n") { (l, ja) -> listOf(l.numero, l.endereco.ifEmpty { "sem endereço" }).filter { it.isNotEmpty() }.joinToString("\n") + if (ja) "\n(já está no app)" else "" } +
+                (if (lidas.size > 8) "\n\ne mais ${lidas.size - 8}" else "") + if (v.ignoradas.isNotEmpty()) "\n\nTrechos que não são ocorrência, ignorados: ${v.ignoradas.size}" else "",
+            if (novas > 0) "Cadastrar $novas" else "Fechar", "Cancelar", { varias = null }, fechaFora = false,
+        ) {
+            val n = banco.colar(Ajustes(context).grupo, v.ocorrencias); varias = null
+            android.widget.Toast.makeText(context, if (n == 1) "1 OS cadastrada" else "$n OS cadastradas", android.widget.Toast.LENGTH_LONG).show()
+            voltar()
         }
     }
     if (fora) Confirmar("O endereço é em Porto Alegre?", "A mensagem indica $cidadeAtual, e o atendimento é só em Porto Alegre.", "É em Porto Alegre", "Voltar", { fora = false }) { fora = false; conferirRepetida() }

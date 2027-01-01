@@ -202,6 +202,28 @@ class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "d
         mensagens.count { receber(grupo, it.remetente, it.texto, it.quando, "Recuperada da conversa exportada", forcar = true) != null }
     }
 
+    /** Cadastra as ocorrências de um texto colado que ainda não estão no app. */
+    fun colar(grupo: String, pedacos: List<Leitor.Pedaco>): Int = gravar { _ ->
+        val k = conhecidas()
+        pedacos.count { p ->
+            val l = Leitor.ler(p.texto)
+            if (k.tem(l.numero, l.protocolo156, p.texto)) return@count false
+            k.incluir(l.numero, l.protocolo156, p.texto)
+            receber(grupo, p.remetente, p.texto, p.quando ?: System.currentTimeMillis(), "Colada do WhatsApp", forcar = true) != null
+        }
+    }
+
+    /** Desfaz uma OS que juntou várias mensagens: ela fica com a própria e as outras são cadastradas. Devolve quantas novas entraram. */
+    fun separar(id: Long, grupo: String): Int = gravar { db ->
+        val o = ordem(id) ?: return@gravar 0
+        val (partes, sobras) = Leitor.separar(o.mensagem)
+        if (partes.size < 2) return@gravar 0
+        val propria = partes.firstOrNull { p -> Leitor.ler(p.texto).numero.let { it.isNotBlank() && o.numero.startsWith(it) } } ?: partes[0]
+        val lida = o.com(Leitor.ler(propria.texto)).copy(mensagem = propria.texto, criadaEm = propria.quando ?: o.criadaEm)
+        salvar(db, if (o.situacao == Situacao.CONFERIR) lida else lida.copy(situacao = o.situacao), "Separada: a mensagem tinha ${partes.size} ocorrências" + sobras.joinToString("") { "\nTrecho que sobrou: $it" })
+        colar(grupo, partes - propria)
+    }
+
     /** Muda a situação de uma ou mais OS; despachadas juntas, entram na fila na ordem recebida. As que estão em "A conferir" ficam de fora: precisam ser conferidas antes. */
     fun mudar(ids: Collection<Long>, situacao: Situacao, equipe: String = ""): Int = gravar { db ->
         val agora = System.currentTimeMillis()
@@ -308,6 +330,11 @@ class Ajustes(context: Context) {
     var velocidade: Int
         get() = p.getInt("velocidade", 25)
         set(v) = p.edit { putInt("velocidade", if (v > 0) v else 25) }
+
+    /** Chave da TomTom, opcional: com ela, tempo e distância consideram as ruas e o trânsito. */
+    var chaveRotas: String
+        get() = p.getString("chave_rotas", "")!!
+        set(v) = p.edit { putString("chave_rotas", v.trim()) }
 
     /** Com isto desligado, despachar só muda a OS no app, sem abrir o WhatsApp. */
     var enviarMensagem: Boolean

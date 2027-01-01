@@ -32,7 +32,7 @@ object Leitor {
     private enum class Campo { NUMERO, CLIENTE, TELEFONE, CONTATO, ENDERECO, COMPLEMENTO, BAIRRO, CIDADE, CEP, SERVICO, PRIORIDADE, TIPO, TURBINA, DATA }
 
     private val rotulos = mapOf(
-        Campo.NUMERO to "protocolo cad|numero da os|n[ºo°.]* da os|n[ºo°.]* os|ordem de servico|os n[ºo°.]*|o\\.s\\.?|os|protocolo|chamado",
+        Campo.NUMERO to "protocolo cad|cad|numero da os|n[ºo°.]* da os|n[ºo°.]* os|ordem de servico|os n[ºo°.]*|o\\.s\\.?|os|protocolo|chamado",
         Campo.CLIENTE to "nome do cliente|cliente|nome|solicitante|morador[a]?",
         Campo.TELEFONE to "telefone|tel\\.?|fone|celular|cel\\.?|whatsapp|whats|zap",
         Campo.CONTATO to "contato",
@@ -57,8 +57,52 @@ object Leitor {
     private val viaCurta = Regex("^\\W*r\\s+\\p{L}")
     private val saudacao = Regex("^\\W*(?:(?:ola|oi|bom dia|boa tarde|boa noite|pessoal|gente|segue|segue a os|nova os|nova demanda|nova ordem de servico)\\W*)+$")
 
+    /** Modelo curto: "End - Rua Tal", "Descrição caiu um galho". No começo da linha, vale como rótulo com dois-pontos. */
+    private val semDoisPontos = Regex("^\\s*(?:(?:protocolo cad|cad|endereco|end|bairro|nome|tel|telefone|prioridade|data|tipo de ocorrencia|descricao)\\s*(?=[-–]\\s)|descricao(?=\\s+[^\\s:-]))")
+    private fun comDoisPontos(t: String) = t.lines().joinToString("\n") { l ->
+        semDoisPontos.find(norm(l))?.let { m -> l.substring(0, m.range.last + 1).trimEnd() + ": " + l.substring(m.range.last + 1).trimStart(' ', '-', '–') } ?: l
+    }
+
+    data class Pedaco(val texto: String, val quando: Long?, val remetente: String)
+    /** [ignoradas]: trechos da cópia que não são comunicado. */
+    data class Separadas(val ocorrencias: List<Pedaco>, val ignoradas: List<String>)
+
+    // "[01/01, 12:35] Nome: " ao copiar várias no celular; "[12:35, 01/01/2027] Nome: " no computador.
+    private val copiada = Regex("(?m)^[\u200e\u200f]*\\[(?:(\\d{1,2})/(\\d{1,2})(?:/(\\d{2,4}))?,? (\\d{1,2}):(\\d{2})(?::\\d{2})?|(\\d{1,2}):(\\d{2})(?::\\d{2})?, (\\d{1,2})/(\\d{1,2})(?:/(\\d{2,4}))?)] ([^:\\n]{1,80}): ?")
+
+    /** Divide um texto com várias mensagens copiadas juntas, uma por ocorrência. */
+    fun separar(texto: String, agora: Long = System.currentTimeMillis()): Separadas {
+        val marcas = copiada.findAll(texto).toList()
+        val mensagens = mutableListOf(Pedaco(texto.substring(0, marcas.firstOrNull()?.range?.first ?: texto.length), null, ""))
+        marcas.forEachIndexed { i, m ->
+            val g = m.groupValues
+            val (dia, mes, ano) = if (g[1].isNotEmpty()) Triple(g[1], g[2], g[3]) else Triple(g[8], g[9], g[10])
+            mensagens += Pedaco(texto.substring(m.range.last + 1, marcas.getOrNull(i + 1)?.range?.first ?: texto.length), momento(dia, mes, ano, g[4] + g[6], g[5] + g[7], agora), g[11].trim())
+        }
+        // Dentro de uma mensagem, cada novo título "DESPACHO DE OCORRÊNCIA" começa outra.
+        val partes = mensagens.flatMap { p ->
+            val blocos = mutableListOf(StringBuilder()); var titulo = false
+            for (l in p.texto.lines()) {
+                val eTitulo = norm(l).trim { !it.isLetter() }.let { n -> cabecalhos.any { n.startsWith(it) } }
+                if (eTitulo && titulo) blocos += StringBuilder()
+                titulo = titulo || eTitulo
+                blocos.last().append(l).append('\n')
+            }
+            blocos.map { p.copy(texto = it.toString().trim()) }
+        }.filter { it.texto.isNotEmpty() }
+        return partes.partition { ehComunicado(it.texto) }.let { (sim, nao) -> Separadas(sim, nao.map { it.texto }) }
+    }
+
+    private fun momento(dia: String, mes: String, ano: String, hora: String, min: String, agora: Long): Long {
+        val c = java.util.Calendar.getInstance().apply { timeInMillis = agora }
+        val a = when (ano.length) { 0 -> c[java.util.Calendar.YEAR]; 2 -> 2000 + ano.toInt(); else -> ano.toInt() }
+        c.clear(); c.set(a, mes.toInt() - 1, dia.toInt(), hora.toInt(), min.toInt())
+        if (ano.isEmpty() && c.timeInMillis > agora + 86_400_000) c.add(java.util.Calendar.YEAR, -1)
+        return minOf(c.timeInMillis, agora)
+    }
+
     fun ler(original: String): Lido {
-        val texto = original.replace(Regex("[*_~`\u200e\u200f]"), "").replace("\r", "").trim()
+        val texto = comDoisPontos(original.replace(Regex("[*_~`\u200e\u200f]"), "").replace("\r", "").trim())
         val campos = mutableMapOf<Campo, MutableList<String>>()
         val soltas = mutableListOf<String>()
 
@@ -162,7 +206,7 @@ object Leitor {
 
     /** Só o comunicado no modelo do grupo vira OS; conversa, foto e áudio são ignorados. */
     fun ehComunicado(original: String): Boolean {
-        val n = norm(original.replace(Regex("[*_~`\u200e\u200f]"), ""))
+        val n = norm(comDoisPontos(original.replace(Regex("[*_~`\u200e\u200f]"), "")))
         return cabecalhos.any { it in n } || rotulo.findAll(n).map { m -> m.groupValues.drop(1).indexOfFirst { it.isNotEmpty() } }.distinct().count() >= 3
     }
 

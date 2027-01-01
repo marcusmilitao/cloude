@@ -125,15 +125,15 @@ class AppTest {
     @Test fun simulaChegadaNoGrupo() {
         Ajustes(ctx).grupo = "Entrada OS"
         tela.onNodeWithContentDescription("Ajustes").performClick()
-        tela.onNodeWithText("Simular mensagem do grupo").performScrollTo().performClick()
-        tela.onNodeWithText("Simular chegada no grupo").performScrollTo().performClick()
+        tela.onNodeWithText("Criar OS de teste").performScrollTo().performClick()
+        tela.onNodeWithText("Enviar teste").performScrollTo().performClick()
         esperar("Cadastrada em Novas."); foto("7-simular")
         val o = banco.ordens().single()
         assertTrue(o.simulada); assertEquals(0L, Ajustes(ctx).ultimaLeitura); assertTrue("NÃO ATENDER" in mensagemParaEquipe(o))
         // Uma ocorrência real com o mesmo protocolo não pode ser barrada pela simulação.
         GroupListener.tratar(ctx, aviso("Entrada OS", 5L to o.mensagem))
         assertEquals(2, banco.ordens().count { it.situacao == Situacao.NOVA })
-        esperar("Apagar simulações (1)"); tela.onNodeWithText("Apagar simulações (1)").performScrollTo().performClick(); tela.waitForIdle()
+        esperar("Apagar testes (1)"); tela.onNodeWithText("Apagar testes (1)").performScrollTo().performClick(); tela.waitForIdle()
         assertFalse(banco.ordens().single().simulada)
     }
 
@@ -173,7 +173,7 @@ class AppTest {
         banco.salvar(Ordem(numero = "P7", endereco = "Av. Manoel Elias 1500 Mário Quintana", bairro = "Mário Quintana"), "x")
         banco.salvar(Ordem(numero = "P8", endereco = "Av. Manoel Elias, 300", bairro = "Mário Quintana", situacao = Situacao.DESPACHADA, equipe = "Equipe 3", despachadaEm = agora - 3_000_000), "x")
         esperar("Novas (1)"); tela.onNodeWithText("P7").performClick(); esperar("mais próxima"); tela.onNodeWithText("Ver equipes e informar posição").performScrollTo(); foto("10-sugestao")
-        tela.onNodeWithText("Equipe 3 · mais próxima", substring = true).assertExists(); tela.onNodeWithText("~4 min · 1,1 km", substring = true).assertExists()
+        tela.onNodeWithText("Equipe 3 · mais próxima", substring = true).assertExists(); tela.onNodeWithText("~4 min · ~1,5 km", substring = true).assertExists()
         shadowOf(tela.activity).let { while (it.nextStartedActivity != null) Unit }
         tela.onNodeWithText("Ver trajeto da Equipe 3").performScrollTo().performClick()
         val rota = shadowOf(tela.activity).nextStartedActivity.data!!
@@ -246,7 +246,7 @@ class AppTest {
         banco.salvar(Ordem(numero = "R2", endereco = "Rua A, 2"), "x"); banco.salvar(Ordem(numero = "R3", endereco = "Rua A, 3", remetente = SIMULACAO), "x")
         esperar("Novas (2)"); tela.onNodeWithContentDescription("Abrir relatório").performClick(); tela.onNodeWithText("Fechamento do dia").performClick()
         esperar("Fechamento de"); foto("16-relatorio"); tela.onNodeWithText("1 abertas · 1 fechadas · 0 em aberto").assertExists()
-        tela.onNodeWithText("Incluir simulações (1)").performClick(); tela.waitForIdle()
+        tela.onNodeWithText("Incluir testes (1)").performClick(); tela.waitForIdle()
         tela.onNodeWithText("Copiar").performScrollTo().performClick()
         val c = ctx.getSystemService(android.content.ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.toString()
         assertTrue(c, "Abertas no período: 3\nFechadas no período: 1\nEm aberto no fim: 2" in c)
@@ -285,6 +285,49 @@ class AppTest {
         banco.mudar(listOf(novos["T3"]!!), Situacao.DESPACHADA, "Equipe 1"); assertEquals("novo despacho leva a etiqueta", listOf("T3"), ref())
         banco.mudar(listOf(novos["T3"]!!), Situacao.CONCLUIDA); assertEquals("encerrada, volta para a escolhida", listOf("T1"), ref())
         banco.usarComoReferencia(novos["T3"]!!); assertEquals("só vale OS aberta", listOf("T1"), ref())
+    }
+
+    private val coladas = "[31/12, 21:54] Cris: DESPACHO DE OCORRÊNCIA\nCAD: X-1\nEnd - Rua dos Andradas, 1001 - Centro Histórico\nDescrição Telha solta\n[01/01, 12:30] Cris: ok, recebido\n" +
+        "[01/01, 12:35] Cris: DESPACHO DE OCORRÊNCIA\nCAD: X-2\nEnd - Estr. do Exemplo, 701 - Belém Velho\nDescrição A árvore caiu sobre o telhado?\nsim\n\nDESPACHO DE OCORRÊNCIA\nCAD: X-3\nEnd - Av. Ipiranga, 1200 - Azenha"
+
+    @Test fun colarVariasCriaUmaOsParaCada() {
+        banco.salvar(Ordem(numero = "X-2", endereco = "Rua Z, 1"), "x")
+        tela.runOnUiThread { MainActivity::class.java.getDeclaredMethod("onNewIntent", Intent::class.java).apply { isAccessible = true }.invoke(tela.activity, Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, coladas)) }
+        esperar("Encontrei 3 ocorrências"); foto("19-varias"); tela.onNodeWithText("Cadastrar 2").performClick(); esperar("Novas (3)")
+        val l = banco.ordens().associateBy { it.numero }
+        assertEquals(setOf("X-1", "X-2", "X-3"), l.keys); assertEquals("Rua Z, 1", l["X-2"]!!.endereco); assertEquals("Azenha", l["X-3"]!!.bairro); assertEquals("Telha solta", l["X-1"]!!.servico)
+    }
+
+    @Test fun separaOsQueJaJuntou() {
+        val id = banco.salvar(Ordem(numero = "X-1", endereco = "tudo junto", mensagem = coladas, equipe = "Equipe 1", situacao = Situacao.DESPACHADA, despachadaEm = 5), "x")
+        esperar("Em atendimento (1)"); tela.onNodeWithText("Em atendimento (1)").performClick(); esperar("X-1"); tela.onNodeWithText("X-1").performClick()
+        esperar("Separar em 3 OS"); tela.onNodeWithText("Separar em 3 OS").performClick(); esperar("Separar em 3 OS?"); tela.onNodeWithText("Separar").performClick()
+        tela.waitUntil(5000) { banco.ordens().size == 3 }; val o = banco.ordem(id)!!
+        assertEquals("Rua dos Andradas, 1001 - Centro Histórico", o.endereco); assertEquals(Situacao.DESPACHADA, o.situacao); assertEquals("Equipe 1", o.equipe); tela.waitForIdle()
+        tela.waitUntil(5000) { tela.onAllNodesWithText("Separar em 3 OS").fetchSemanticsNodes().isEmpty() }; assertEquals(0, banco.separar(id, "")); assertTrue(banco.eventos(id).any { "ok, recebido" in it.texto })
+    }
+
+    @Test fun grupoComVariasNumaMensagem() {
+        Ajustes(ctx).grupo = "Entrada OS"
+        GroupListener.tratar(ctx, aviso("Entrada OS", 1L to coladas)); GroupListener.tratar(ctx, aviso("Entrada OS", 1L to coladas))
+        assertEquals(listOf("X-1", "X-2", "X-3"), banco.ordens().map { it.numero }.sorted())
+    }
+
+    @Test fun rotaComTransitoReordena() {
+        org.junit.Assume.assumeFalse("base de ruas não gerada", Mapa.de(ctx).vazio)
+        val antes = Rotas.buscar; val urls = java.util.Collections.synchronizedList(mutableListOf<String>())
+        fun resposta(seg: Int, m: Int) = 200 to "{\"routes\":[{\"summary\":{\"lengthInMeters\":$m,\"travelTimeInSeconds\":$seg,\"trafficDelayInSeconds\":9}}]}"
+        try {
+            // A Equipe 1 está mais perto em linha reta, mas presa no trânsito; a Equipe 3 fica sem resposta.
+            Rotas.buscar = { u -> urls += u; if ("calculateRoute/-30.1" in u) resposta(900, 8200) else resposta(3000, 4100) }
+            Ajustes(ctx).chaveRotas = "abc"; Ajustes(ctx).equipes = listOf(Equipe("Equipe 1", base = "Sarandi"), Equipe("Equipe 2", base = "Restinga"), Equipe("Equipe 3"))
+            banco.salvar(Ordem(numero = "P9", endereco = "Av. Manoel Elias 1500", bairro = "Mário Quintana"), "x")
+            esperar("Novas (1)"); tela.onNodeWithText("P9").performClick(); esperar("Equipe 2 · chega antes"); tela.onNodeWithText("Ver equipes e informar posição").performScrollTo(); foto("20-rota")
+            tela.onNodeWithText("15 min · 8,2 km", substring = true).assertExists(); tela.onNodeWithText("50 min · 4,1 km", substring = true).assertExists()
+            assertEquals("uma consulta por equipe com posição", 2, urls.size); assertTrue(urls.all { it.startsWith("https://api.tomtom.com/routing/1/calculateRoute/-") && it.endsWith("key=abc") })
+            val t = { c: Int -> Rotas.buscar = { c to "" }; kotlinx.coroutines.runBlocking { Rotas.testar("abc") } }
+            assertTrue(t(403).contains("recusou")); assertTrue(t(429).contains("limite")); Rotas.buscar = { throw java.io.IOException() }; assertTrue(kotlinx.coroutines.runBlocking { Rotas.testar("abc") }.contains("internet"))
+        } finally { Rotas.buscar = antes }
     }
 
     @Test fun respondeCitando() {

@@ -77,7 +77,10 @@ class GroupListener : NotificationListenerService() {
         private fun receber(banco: Banco, grupo: String, quem: String, texto: String?, quando: Long): Long? {
             if (texto.isNullOrBlank()) return null
             if (!Leitor.ehComunicado(texto)) return null
-            return banco.receber(grupo, quem, texto, quando, if (quem == SIMULACAO) "Simulada na tela de teste" else "Recebida do grupo")
+            val origem = if (quem == SIMULACAO) "Criada na tela de teste" else "Recebida do grupo"
+            val partes = Leitor.separar(texto).ocorrencias
+            if (partes.size < 2) return banco.receber(grupo, quem, texto, quando, origem)
+            return partes.mapNotNull { banco.receber(grupo, quem, it.texto, it.quando ?: quando, origem) }.firstOrNull()
         }
 
         fun permitido(context: Context): Boolean =

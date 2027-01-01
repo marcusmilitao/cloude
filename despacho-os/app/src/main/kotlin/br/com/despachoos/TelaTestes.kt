@@ -46,7 +46,7 @@ fun TelaSimular(voltar: () -> Unit, abrir: (Long) -> Unit) {
     var criada by rememberSaveable { mutableStateOf(0L) }
     val simuladas by doBanco(Unit, 0) { b -> b.ordens().count { it.simulada } }
 
-    TelaBase("Simular mensagem", voltar) {
+    TelaBase("OS de teste", voltar) {
         Text("O app trata o texto abaixo como se tivesse acabado de chegar no grupo. Troque por uma mensagem já recebida, se quiser. Nada é enviado ao WhatsApp.")
         OutlinedTextField(texto, { texto = it; resultado = "" }, Modifier.fillMaxWidth(), label = { Text("Mensagem") }, minLines = 6, maxLines = 14)
         TextButton({ texto = modeloDeTeste(); resultado = "" }) { Text("Usar modelo com protocolo novo") }
@@ -59,10 +59,10 @@ fun TelaSimular(voltar: () -> Unit, abrir: (Long) -> Unit) {
                 o.situacao == Situacao.CONFERIR -> "Cadastrada em A conferir. ${o.alerta}."
                 else -> "Cadastrada em Novas."
             }
-        }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = grupo.isNotEmpty() && texto.isNotBlank()) { Text("Simular chegada no grupo") }
+        }, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = grupo.isNotEmpty() && texto.isNotBlank()) { Text("Enviar teste") }
         if (resultado.isNotEmpty()) Aviso(if (criada != 0L) Icons.Default.CheckCircle else Icons.Default.Info, resultado)
         if (criada != 0L) OutlinedButton({ abrir(criada) }, Modifier.fillMaxWidth()) { Text("Abrir a OS") }
-        if (simuladas > 0) TextButton({ banco.excluirSimuladas(); criada = 0; resultado = "" }) { Text("Apagar simulações ($simuladas)") }
+        if (simuladas > 0) TextButton({ banco.excluirSimuladas(); criada = 0; resultado = "" }) { Text("Apagar testes ($simuladas)") }
     }
 }
 

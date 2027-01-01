@@ -158,7 +158,7 @@ class Mapa(entrada: InputStream?) {
 }
 
 /** O quanto uma equipe está perto de uma ocorrência e por quê. [km] nulo: não se sabe onde ela está. */
-data class Sugestao(val equipe: Equipe, val km: Double?, val exato: Boolean, val motivo: String, val abertas: Int, val entra: Int = abertas, val origem: String = "")
+data class Sugestao(val equipe: Equipe, val km: Double?, val exato: Boolean, val motivo: String, val abertas: Int, val entra: Int = abertas, val origem: String = "", val de: Lugar? = null, val para: Lugar? = null)
 
 private const val TURNO = 12 * 3_600_000L
 
@@ -189,12 +189,15 @@ fun sugerirEquipes(alvo: Ordem, equipes: List<Equipe>, ordens: List<Ordem>, mapa
         }
         val km = if (destino != null && ponto != null) ponto.km(destino) else null
         val texto = if (ponto == null && motivo.isNotEmpty()) "endereço não localizado: $motivo" else motivo
-        Sugestao(e, km, destino?.exato == true && ponto?.exato == true, texto, fila.size, entra, origem)
+        Sugestao(e, km, destino?.exato == true && ponto?.exato == true, texto, fila.size, entra, origem, ponto, destino)
     }.sortedWith(compareBy({ it.km ?: Double.MAX_VALUE }, { it.abertas }))
 }
 
 /** Pelas ruas, o caminho costuma ser cerca de um terço maior que a linha reta. */
 private const val DESVIO = 1.35
+
+/** Distância estimada pelas ruas, para quando não há consulta de rota. */
+fun kmPelasRuas(linhaReta: Double) = linhaReta * DESVIO
 
 /** Minutos estimados de carro, sem considerar o trânsito do momento. */
 fun minutosDeDeslocamento(km: Double, velocidade: Int): Int = Math.ceil(km * DESVIO / velocidade.coerceAtLeast(1) * 60).toInt().coerceAtLeast(1)

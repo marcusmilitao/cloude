@@ -78,13 +78,13 @@ fun AbaRelatorio(ordens: List<Ordem>, agora: Long) {
         }
         if (ate < de) Aviso(Icons.Default.Warning, "O fim do período está antes do início.")
         OutlinedButton({ gerado = de to ate }, Modifier.fillMaxWidth(), enabled = ate >= de) { Text("Gerar relatório do período") }
-        if (temSimuladas) FilterChip(simuladas, { simuladas = !simuladas }, { Text("Incluir simulações (${ordens.count { it.simulada }})") })
+        if (temSimuladas) FilterChip(simuladas, { simuladas = !simuladas }, { Text("Incluir testes (${ordens.count { it.simulada }})") })
 
         val g = gerado ?: return@Column
         val r = remember(ordens, g, simuladas, agora) { relatorio(ordens.filter { simuladas || !it.simulada }, equipes, g.first, g.second, agora) }
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLow)) {
             Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
-                if (temSimuladas && !simuladas) Aviso(Icons.Default.Info, "As OS criadas em Simular mensagem não estão nesta conta. Para somar, marque Incluir simulações.")
+                if (temSimuladas && !simuladas) Aviso(Icons.Default.Info, "As OS de teste não estão nesta conta. Para somar, marque Incluir testes.")
                 Text(r.titulo(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Row {
                     for ((n, nome) in listOf(r.abertas to "Abertas", r.fechadas to "Fechadas", r.pendentes to "Em aberto")) Column(Modifier.weight(1f)) {

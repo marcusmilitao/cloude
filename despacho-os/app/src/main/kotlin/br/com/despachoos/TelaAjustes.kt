@@ -23,7 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -54,6 +56,9 @@ fun TelaAjustes(voltar: () -> Unit, abrir: (String) -> Unit) {
     LifecycleResumeEffect(Unit) { permitido = GroupListener.permitido(context); onPauseOrDispose { } }
     var grupo by remember { mutableStateOf(ajustes.grupo) }
     var frase by remember { mutableStateOf(ajustes.frase) }
+    var chave by remember { mutableStateOf(ajustes.chaveRotas) }
+    var teste by remember { mutableStateOf("") }
+    val escopo = rememberCoroutineScope()
     var enviar by remember { mutableStateOf(ajustes.enviarMensagem) }
     val ligado by GroupListener.ligado.collectAsState()
     var equipes by remember { mutableStateOf(ajustes.equipes) }
@@ -109,7 +114,7 @@ fun TelaAjustes(voltar: () -> Unit, abrir: (String) -> Unit) {
         Secao(if (BuildConfig.LEITURA) "2. Grupo de entrada" else "Grupo de entrada")
         OutlinedTextField(
             grupo, { grupo = it; ajustes.grupo = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nome do grupo no WhatsApp") },
-            supportingText = { Text(if (grupo.isBlank()) "Escreva o nome igual ao do WhatsApp." else if (!BuildConfig.LEITURA) "Usado na simulação e na recuperação." else if (ajustes.ultimaLeitura > 0) "Última mensagem lida em ${dataHora(ajustes.ultimaLeitura)}" else "Nenhuma mensagem lida ainda.") },
+            supportingText = { Text(if (grupo.isBlank()) "Escreva o nome igual ao do WhatsApp." else if (!BuildConfig.LEITURA) "Usado no teste e na recuperação." else if (ajustes.ultimaLeitura > 0) "Última mensagem lida em ${dataHora(ajustes.ultimaLeitura)}" else "Nenhuma mensagem lida ainda.") },
         )
         if (grupo.isBlank() && vistos.isNotEmpty()) {
             Text("Ou escolha um grupo que mandou mensagem há pouco:")
@@ -167,9 +172,18 @@ fun TelaAjustes(voltar: () -> Unit, abrir: (String) -> Unit) {
         Secao("Deslocamento")
         Text("Velocidade média usada para estimar o tempo até a ocorrência. Aumente ou diminua conforme a prática das equipes.", style = MaterialTheme.typography.bodyMedium)
         CampoMinutos("Velocidade média (km/h)", ajustes.velocidade, Modifier.fillMaxWidth()) { ajustes.velocidade = it }
+        OutlinedTextField(
+            chave, { chave = it; ajustes.chaveRotas = it; teste = "" }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Chave da TomTom (opcional)") }, visualTransformation = PasswordVisualTransformation(),
+            supportingText = { Text("Com ela, o tempo e os km seguem as ruas e o trânsito de agora. O app envia à TomTom só a posição dos dois endereços.") },
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton({ context.abrirSite("https://developer.tomtom.com/") }) { Text("Criar chave") }
+            OutlinedButton({ teste = "Testando…"; escopo.launch { teste = Rotas.testar(ajustes.chaveRotas) } }, enabled = chave.isNotBlank()) { Text("Testar chave") }
+        }
+        if (teste.isNotEmpty()) Text(teste)
 
         Secao("Testar e recuperar")
-        OutlinedButton({ abrir("simular") }, Modifier.fillMaxWidth()) { Text("Simular mensagem do grupo") }
+        OutlinedButton({ abrir("simular") }, Modifier.fillMaxWidth()) { Text("Criar OS de teste") }
         OutlinedButton({ abrir("recuperar") }, Modifier.fillMaxWidth()) { Text("Recuperar ocorrências por período") }
 
         Secao("Cópia de segurança")

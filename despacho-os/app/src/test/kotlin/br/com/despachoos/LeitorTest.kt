@@ -25,6 +25,17 @@ class LeitorTest {
         for (t in listOf("ok", "📷 Foto", "Equipe na Rua A, 10", "Mensagem apagada", "Nome: Ana")) assertFalse(t, Leitor.ehComunicado(t))
     }
 
+    @Test fun modeloCurtoEMensagensJuntas() {
+        val l = Leitor.ler("DESPACHO DE OCORRÊNCIA\nCAD: X-2\nEnd - Estr. do Exemplo, 701 - Belém Velho\nDescrição A árvore ou galho caiu?\ncaiu um galho")
+        assertEquals("X-2", l.numero); assertEquals("Estr. do Exemplo, 701 - Belém Velho", l.endereco); assertEquals("Belém Velho", l.bairro); assertEquals("A árvore ou galho caiu?\ncaiu um galho", l.servico); assertEquals("", l.alerta)
+        val agora = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm").parse("01/01/2027 14:00")!!.time
+        fun m(n: Int) = "*DESPACHO DE OCORRÊNCIA*\n\n*Protocolo CAD:* A$n\n\n*End:* : Rua A $n"
+        val s = Leitor.separar("[31/12, 21:54] Ana: ${m(1)}\n[01/01, 12:35] Ana: bom dia\n[12:40, 01/01/2027] Bia: ${m(2)}", agora)
+        assertEquals(listOf("A1", "A2"), s.ocorrencias.map { Leitor.ler(it.texto).numero }); assertEquals(listOf("bom dia"), s.ignoradas); assertEquals(listOf("Ana", "Bia"), s.ocorrencias.map { it.remetente })
+        assertEquals(listOf("31/12/2026 21:54", "01/01/2027 12:40"), s.ocorrencias.map { java.text.SimpleDateFormat("dd/MM/yyyy HH:mm").format(it.quando) })
+        assertEquals(1, Leitor.separar(m(1)).ocorrencias.size); assertEquals(0, Leitor.separar("oi, tudo bem?").ocorrencias.size)
+    }
+
     @Test fun conversaExportada() {
         fun ms(t: String) = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm").parse(t)!!.time
         fun msg(p: String) = "*DESPACHO DE OCORRÊNCIA*\n\n*Protocolo CAD:* $p\n\n*End:* : Rua A 1"
