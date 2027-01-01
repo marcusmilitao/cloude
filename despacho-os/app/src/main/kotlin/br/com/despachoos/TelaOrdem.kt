@@ -56,7 +56,7 @@ fun MudarSituacao(quantas: Int, fechar: () -> Unit, escolher: (Situacao, String)
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(4.dp)) {
                 Text("Nada é enviado no WhatsApp.", style = MaterialTheme.typography.bodyMedium)
-                for (e in equipes) OutlinedButton({ escolher(Situacao.DESPACHADA, e.nome) }, Modifier.fillMaxWidth()) { Text("Em campo com ${e.nome}") }
+                for (e in equipes) OutlinedButton({ escolher(Situacao.DESPACHADA, e.nome) }, Modifier.fillMaxWidth()) { Text("Despachar para ${e.nome}") }
                 for ((s, n) in listOf(Situacao.CONCLUIDA to "Concluída", Situacao.CANCELADA to "Cancelada", Situacao.NOVA to "Voltar para Novas"))
                     OutlinedButton({ escolher(s, "") }, Modifier.fillMaxWidth()) { Text(n) }
             }
@@ -69,11 +69,11 @@ fun MudarSituacao(quantas: Int, fechar: () -> Unit, escolher: (Situacao, String)
 fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -> Unit, despachar: (Ordem, Equipe) -> Unit) {
     val context = LocalContext.current
     val banco = Banco.de(context)
-    val dados by doBanco<Pair<Ordem, List<Evento>>?>(id, null) { b -> b.ordem(id)?.let { it to b.eventos(id) } }
+    val dados by doBanco<Triple<Ordem, List<Evento>, Int?>?>(id, null) { b -> b.ordem(id)?.let { Triple(it, b.eventos(id), posicoes(b.ordens())[id]) } }
     var mudando by rememberSaveable { mutableStateOf(false) }
     var cancelando by rememberSaveable { mutableStateOf(false) }
     var excluindo by rememberSaveable { mutableStateOf(false) }
-    val (o, eventos) = dados ?: return
+    val (o, eventos, posicao) = dados ?: return
     val agora by agoraMesmo()
     val equipes = remember { Ajustes(context).equipes }
     val sugestoes by doBanco<List<Sugestao>?>(o, null) { b -> sugerirEquipes(o, equipes, b.ordens(), Mapa.de(context)) }
@@ -82,8 +82,8 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
         IconButton(editar) { Icon(Icons.Default.Edit, "Editar") }
         IconButton({ excluindo = true }) { Icon(Icons.Default.Delete, "Excluir") }
     }) {
-        Text(o.situacao.nome + if (o.equipe.isNotBlank()) " · ${o.equipe}" else "", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-        LinhaDeTempos(o, agora)
+        Text(o.situacaoNaFila(posicao) + if (o.equipe.isNotBlank()) " · ${o.equipe}" else "", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        LinhaDeTempos(o, agora, posicao)
         if (o.simulada) Aviso(Icons.Default.Info, "Simulação: não é uma ocorrência real.")
         if (o.situacao == Situacao.CONFERIR) Aviso(Icons.Default.Warning, o.alerta.ifBlank { "Confira os dados antes de despachar." })
         Campo("Prioridade", o.prioridade, if (o.ordemDePrioridade < 2) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
@@ -114,7 +114,7 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
                 val lista = sugestoes ?: equipes.map { Sugestao(it, null, false, "", 0) }
                 val comDistancia = lista.any { it.km != null }
                 if (sugestoes != null) Text(
-                    if (comDistancia) "Da mais próxima para a mais distante, em linha reta, a partir da última OS despachada para cada equipe." else "Ainda não sei quem está mais perto: não localizei o endereço ou falta a posição das equipes.",
+                    if (comDistancia) "Da mais próxima para a mais distante, em linha reta, a partir da última OS da fila de cada equipe." else "Ainda não sei quem está mais perto: não localizei o endereço ou falta a posição das equipes.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 lista.forEachIndexed { i, s ->
@@ -125,7 +125,7 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
                             Text(e.nome + if (i == 0 && s.km != null) " · mais próxima" else "", style = MaterialTheme.typography.titleMedium)
                             val detalhe = if (sugestoes == null) "" else listOf(
                                 s.km?.let { (if (s.exato) "" else "cerca de ") + distancia(it) }.orEmpty(), s.motivo.ifEmpty { "posição desconhecida" },
-                                if (s.emCampo == 0) "livre" else "${s.emCampo} em campo",
+                                if (o.situacao == Situacao.DESPACHADA && o.equipe == e.nome) "equipe atual" else if (s.abertas == 0) "livre" else "entra como aguardando ${s.abertas}",
                             ).filter { it.isNotEmpty() }.joinToString(" · ")
                             if (detalhe.isNotEmpty()) Text(detalhe, style = MaterialTheme.typography.bodySmall)
                         }
@@ -140,9 +140,8 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
             }
             Situacao.CONCLUIDA, Situacao.CANCELADA ->
                 OutlinedButton({
-                    val volta = if (o.equipe.isBlank()) Situacao.NOVA else Situacao.DESPACHADA
-                    banco.salvar(o.copy(situacao = volta, encerradaEm = 0), "Reaberta")
-                }, Modifier.fillMaxWidth()) { Text("Reabrir OS") }
+                    banco.mudar(listOf(id), if (o.equipe.isBlank()) Situacao.NOVA else Situacao.DESPACHADA, o.equipe)
+                }, Modifier.fillMaxWidth()) { Text(if (o.equipe.isBlank()) "Reabrir OS" else "Reabrir OS na fila da ${o.equipe}") }
         }
 
         Secao("Histórico")
@@ -173,6 +172,34 @@ private fun Campo(nome: String, valor: String, cor: Color = MaterialTheme.colorS
     }
 }
 
+/** Lista para mudar a situação ao editar; só vale depois de salvar. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EscolherSituacao(o: Ordem, escolhida: String?, escolher: (String?) -> Unit) {
+    val context = LocalContext.current
+    val atual = remember { o.situacaoNaFila(posicoes(Banco.de(context).ordens())[o.id]) + if (o.equipe.isNotBlank()) " · ${o.equipe}" else "" }
+    val opcoes = remember {
+        buildList<Pair<String?, String>> {
+            add(null to atual)
+            if (o.situacao != Situacao.CONCLUIDA) add("CONCLUIDA|" to "Concluída")
+            for (e in Ajustes(context).equipes) if (o.situacao != Situacao.DESPACHADA || o.equipe != e.nome) add("DESPACHADA|${e.nome}" to "Despachar para ${e.nome}")
+            if (o.situacao != Situacao.NOVA) add("NOVA|" to "Voltar para Novas")
+            if (o.situacao != Situacao.CANCELADA) add("CANCELADA|" to "Cancelada")
+        }
+    }
+    var aberta by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(aberta, { aberta = it }) {
+        OutlinedTextField(
+            opcoes.first { it.first == escolhida }.second, {}, Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable), readOnly = true, singleLine = true,
+            label = { Text("Situação") }, trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(aberta) },
+            supportingText = if (escolhida == null) null else ({ Text("Muda ao tocar em Salvar." + if (o.situacao == Situacao.DESPACHADA) " A fila da ${o.equipe} anda." else "") }),
+        )
+        ExposedDropdownMenu(aberta, { aberta = false }) {
+            for ((valor, nome) in opcoes) DropdownMenuItem({ Text(nome) }, { escolher(valor); aberta = false })
+        }
+    }
+}
+
 /** Campos do formulário, na ordem do modelo. */
 private fun Ordem.emCampos() = listOf(prioridade, data, tipo, numero, protocolo156, cliente, telefone, endereco, bairro, servico, mensagem)
 
@@ -183,6 +210,7 @@ fun TelaEditar(id: Long, rascunho: String, voltar: () -> Unit, salvo: (Long) -> 
     val base = remember { if (id != 0L) banco.ordem(id) ?: Ordem() else Ordem(mensagem = rascunho).let { if (rascunho.isBlank()) it else it.com(Leitor.ler(rascunho)) } }
     var c by rememberSaveable { mutableStateOf(base.emCampos()) }
     var cidade by rememberSaveable { mutableStateOf(base.cidade) }
+    var situacao by rememberSaveable { mutableStateOf<String?>(null) } // "SITUACAO|equipe"; nulo: não muda
     var erro by rememberSaveable { mutableStateOf("") }
     var repetida by rememberSaveable { mutableStateOf(false) }
     var fora by rememberSaveable { mutableStateOf(false) }
@@ -194,11 +222,15 @@ fun TelaEditar(id: Long, rascunho: String, voltar: () -> Unit, salvo: (Long) -> 
             situacao = if (base.situacao == Situacao.CONFERIR) Situacao.NOVA else base.situacao, prioridade = t[0], data = t[1], tipo = t[2], numero = t[3], protocolo156 = t[4],
             cliente = t[5], telefone = t[6], endereco = t[7], bairro = t[8], servico = t[9], mensagem = t[10], cidade = PORTO_ALEGRE, alerta = "",
         )
-        salvo(banco.salvar(o, if (id == 0L) "Cadastrada manualmente" else if (conferindo) "Conferida e cadastrada" else "Dados editados"))
+        val gravada = banco.salvar(o, if (id == 0L) "Cadastrada manualmente" else if (conferindo) "Conferida e cadastrada" else "Dados editados")
+        situacao?.split('|', limit = 2)?.let { (s, e) -> banco.mudar(listOf(gravada), Situacao.valueOf(s), e) }
+        salvo(gravada)
     }
     val conferirRepetida = { if (banco.repetida(c[3], c[4], id) != null) repetida = true else salvar() }
 
-    TelaBase(if (id == 0L) "Nova OS" else if (conferindo) "Conferir dados" else "Editar OS", voltar) {
+    val tentar = { if (c[7].isBlank()) erro = "Informe o endereço" else if (cidadeAtual != PORTO_ALEGRE) fora = true else conferirRepetida() }
+
+    TelaBase(if (id == 0L) "Nova OS" else if (conferindo) "Conferir dados" else "Editar OS", voltar, { TextButton(tentar) { Text("Salvar") } }) {
         if (id == 0L) OutlinedButton({
             val texto = context.getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
             if (texto.isBlank()) erro = "Copie a mensagem no WhatsApp primeiro" else {
@@ -213,7 +245,9 @@ fun TelaEditar(id: Long, rascunho: String, voltar: () -> Unit, salvo: (Long) -> 
             c[i], { v -> c = c.toMutableList().also { it[i] = v }; erro = "" }, Modifier.fillMaxWidth(), label = { Text(nome) },
             keyboardOptions = KeyboardOptions(keyboardType = teclado), minLines = linhas,
         )
+        if (id != 0L && !conferindo) EscolherSituacao(base, situacao) { situacao = it }
         campo(7, "Endereço em Porto Alegre *")
+        if (erro.isNotEmpty()) Text(erro, color = MaterialTheme.colorScheme.error)
         campo(8, "Bairro")
         campo(0, "Prioridade")
         campo(2, "Tipo de ocorrência")
@@ -223,10 +257,7 @@ fun TelaEditar(id: Long, rascunho: String, voltar: () -> Unit, salvo: (Long) -> 
         campo(3, "Protocolo CAD")
         campo(4, "Protocolo Turbina 156")
         campo(1, "Data")
-        if (erro.isNotEmpty()) Text(erro, color = MaterialTheme.colorScheme.error)
-        Button({
-            if (c[7].isBlank()) erro = "Informe o endereço" else if (cidadeAtual != PORTO_ALEGRE) fora = true else conferirRepetida()
-        }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Salvar OS") }
+        Button(tentar, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Salvar OS") }
         if (c[10].isNotBlank()) {
             Secao("Mensagem original")
             Surface(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, MaterialTheme.colorScheme.surfaceVariant) { Text(c[10], Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium) }

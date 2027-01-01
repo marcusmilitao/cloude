@@ -32,10 +32,10 @@ fun TelaEquipes(voltar: () -> Unit, abrir: (Long) -> Unit) {
     TelaBase("Equipes", voltar) {
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.primaryContainer)) {
             Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
-                LinhaDoResumo("", "Em campo", "Hoje", "Média", true)
-                for (x in resumos) LinhaDoResumo(x.equipe, "${x.emCampo.size}", "${x.concluidasHoje}", x.mediaHoje?.let { duracao(it).replace("menos de ", "<") } ?: "-", false)
-                LinhaDoResumo("Total", "${resumos.sumOf { it.emCampo.size }}", "${resumos.sumOf { it.concluidasHoje }}", "", true)
-                Text("Hoje: concluídas hoje. Média: tempo do despacho à conclusão.", style = MaterialTheme.typography.bodySmall)
+                LinhaDoResumo("", "Atende", "Fila", "Hoje", "Média", true)
+                for (x in resumos) LinhaDoResumo(x.equipe, "${x.fila.size.coerceAtMost(1)}", "${(x.fila.size - 1).coerceAtLeast(0)}", "${x.concluidasHoje}", x.mediaHoje?.let { duracao(it).replace("menos de ", "<") } ?: "-", false)
+                LinhaDoResumo("Total", "${resumos.count { it.fila.isNotEmpty() }}", "${resumos.sumOf { (it.fila.size - 1).coerceAtLeast(0) }}", "${resumos.sumOf { it.concluidasHoje }}", "", true)
+                Text("Hoje: concluídas hoje. Média: do início do atendimento à conclusão.", style = MaterialTheme.typography.bodySmall)
             }
         }
         equipes.forEachIndexed { i, e ->
@@ -51,7 +51,7 @@ fun TelaEquipes(voltar: () -> Unit, abrir: (Long) -> Unit) {
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLow)) {
                 Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
                     OrdensDaEquipe(resumo, agora, abrir)
-                    CampoLugar("Está agora em", e.onde, e.onde.takeIf { it.isNotBlank() }?.let { "Informado ${haQuanto(e.ondeEm).lowercase()}. Vale por 12 horas." } ?: "Opcional. Rua e número, ou só o bairro.") { t ->
+                    CampoLugar("Está agora em", e.onde, e.onde.takeIf { it.isNotBlank() }?.let { "Informado ${haQuanto(e.ondeEm).lowercase()}. Vale por 12 horas, com a fila vazia." } ?: "Opcional, para quando a fila estiver vazia. Rua e número, ou só o bairro.") { t ->
                         if (t.isBlank()) mudar(e.copy(onde = "", ondeEm = 0)) else conferir(t) { mudar(e.copy(onde = t, ondeEm = System.currentTimeMillis())) }
                     }
                     CampoLugar("Base da equipe", e.base, "De onde ela sai no começo do dia.") { t -> if (t.isBlank()) mudar(e.copy(base = "")) else conferir(t) { mudar(e.copy(base = t)) } }
@@ -69,26 +69,26 @@ fun TelaEquipes(voltar: () -> Unit, abrir: (Long) -> Unit) {
 }
 
 @Composable
-private fun LinhaDoResumo(nome: String, campo: String, hoje: String, media: String, forte: Boolean) = Row(Modifier.fillMaxWidth()) {
+private fun LinhaDoResumo(nome: String, atende: String, fila: String, hoje: String, media: String, forte: Boolean) = Row(Modifier.fillMaxWidth()) {
     val peso = if (forte) FontWeight.Bold else FontWeight.Normal
     Text(nome, Modifier.weight(1.5f), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    for (t in listOf(campo, hoje, media)) Text(t, Modifier.weight(1f), fontWeight = peso, textAlign = TextAlign.End, maxLines = 1, style = MaterialTheme.typography.bodyMedium)
+    for (t in listOf(atende, fila, hoje, media)) Text(t, Modifier.weight(1f), fontWeight = peso, textAlign = TextAlign.End, maxLines = 1, style = MaterialTheme.typography.bodyMedium)
 }
 
 @Composable
 private fun OrdensDaEquipe(x: Resumo, agora: Long, abrir: (Long) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(x.equipe, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text(if (x.emCampo.isEmpty()) "Livre" else "${x.emCampo.size} em campo", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+        Text(when (x.fila.size) { 0 -> "Livre"; 1 -> "Em atendimento"; else -> "${x.fila.size - 1} na fila" }, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
     }
-    for (o in x.emCampo) OutlinedCard({ abrir(o.id) }, Modifier.fillMaxWidth()) {
+    x.fila.forEachIndexed { i, o -> OutlinedCard({ abrir(o.id) }, Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
-            if (o.id == x.ultima?.id) Text("Última despachada", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            if (i > 0 && i == x.fila.lastIndex) Text("Última da fila: a próxima OS parte daqui", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             Text(o.endereco.ifBlank { o.titulo }, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (o.tipo.isNotBlank()) Text(o.tipo, style = MaterialTheme.typography.bodySmall)
-            LinhaDeTempos(o, agora)
+            LinhaDeTempos(o, agora, i)
         }
-    }
+    } }
 }
 
 @Composable

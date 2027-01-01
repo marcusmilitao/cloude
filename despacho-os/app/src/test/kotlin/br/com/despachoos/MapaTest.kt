@@ -50,17 +50,18 @@ class MapaTest {
         val campo = os(2, "A", "Rua Exemplo chaves 330", Situacao.DESPACHADA, agora - h)
         val r = sugerirEquipes(alvo, eq, listOf(campo, os(3, "B", "Rua dos Andradas 1001", Situacao.CONCLUIDA, agora - h), os(4, "D", "Rua Exemplo chaves 170", Situacao.CONCLUIDA, agora - 20 * h)), m, agora)
         assertEquals(listOf("C", "A", "B", "D"), r.map { it.equipe.nome })
-        assertNull(r.last().km); assertEquals(1, r.first { it.equipe.nome == "A" }.emCampo); assertTrue(r.first { it.equipe.nome == "B" }.motivo.startsWith("última OS em Rua dos Andradas"))
-        // Com duas abertas, vale a última despachada, mesmo que a outra esteja mais perto; concluir a antiga não muda isso.
+        assertNull(r.last().km); assertEquals(1, r.first { it.equipe.nome == "A" }.abertas); assertTrue(r.first { it.equipe.nome == "B" }.motivo.startsWith("concluiu a última em Rua dos Andradas"))
+        // A referência é sempre a última da fila, mesmo que a em atendimento esteja mais perto ou uma tenha terminado agora.
         val perto = os(6, "B", "Rua Exemplo chaves 170", Situacao.DESPACHADA, agora - 3 * h); val longe = os(7, "B", "Rua dos Andradas 1001", Situacao.DESPACHADA, agora - h)
         for (antiga in listOf(perto, perto.copy(situacao = Situacao.CONCLUIDA, encerradaEm = agora))) {
             val x = sugerirEquipes(alvo, listOf(eq[1]), listOf(antiga, longe), m, agora).single()
-            assertTrue(x.motivo, x.motivo.startsWith("última OS em Rua dos Andradas")); assertTrue(x.km!! > 10)
+            assertTrue(x.motivo, x.motivo.endsWith("em Rua dos Andradas 1001")); assertTrue(x.km!! > 10)
         }
-        // Posição informada depois da OS vale mais do que ela; simulação não conta para ocorrência real.
-        val movida = sugerirEquipes(alvo, listOf(eq[0].copy(onde = "Sarandi", ondeEm = agora - 1)), listOf(campo), m, agora).single()
+        // Posição informada só vale com a fila vazia; simulação não conta para ocorrência real.
+        val movida = sugerirEquipes(alvo, listOf(eq[0].copy(onde = "Sarandi", ondeEm = agora - 1)), listOf(campo.copy(situacao = Situacao.CONCLUIDA)), m, agora).single()
+        assertTrue(sugerirEquipes(alvo, listOf(eq[0].copy(onde = "Sarandi", ondeEm = agora - 1)), listOf(campo), m, agora).single().motivo.startsWith("em atendimento"))
         assertTrue(movida.motivo.startsWith("informada")); assertTrue(movida.km!! > 10)
-        assertEquals(0, sugerirEquipes(alvo, listOf(eq[1]), listOf(os(5, "B", "Rua dos Andradas 1", Situacao.DESPACHADA, agora, SIMULACAO)), m, agora).single().emCampo)
+        assertEquals(0, sugerirEquipes(alvo, listOf(eq[1]), listOf(os(5, "B", "Rua dos Andradas 1", Situacao.DESPACHADA, agora, SIMULACAO)), m, agora).single().abertas)
         assertTrue(sugerirEquipes(Ordem(endereco = "Rua Nenhuma 1"), eq, listOf(campo), m, agora).all { it.km == null })
         assertEquals("800 m", distancia(0.85)); assertEquals("3,2 km", distancia(3.21))
     }
@@ -68,14 +69,15 @@ class MapaTest {
     @Test fun temposEResumo() {
         val min = 60_000L; val agora = java.util.Calendar.getInstance().apply { set(2027, 0, 1, 15, 0, 0) }.timeInMillis
         val nova = Ordem(criadaEm = agora - 35 * min); assertEquals(35 * min, nova.espera(agora)); assertNull(nova.atendimento(agora))
-        val campo = Ordem(id = 1, situacao = Situacao.DESPACHADA, equipe = "A", criadaEm = agora - 90 * min, despachadaEm = agora - 70 * min)
+        val campo = Ordem(id = 1, situacao = Situacao.DESPACHADA, equipe = "A", criadaEm = agora - 90 * min, despachadaEm = agora - 80 * min, iniciadaEm = agora - 70 * min)
+        assertEquals(90 * min, campo.copy(iniciadaEm = 0).espera(agora)); assertNull(campo.copy(iniciadaEm = 0).atendimento(agora))
         assertEquals(20 * min, campo.espera(agora)); assertEquals(70 * min, campo.atendimento(agora))
         val feita = campo.copy(id = 2, situacao = Situacao.CONCLUIDA, encerradaEm = agora - 40 * min); assertEquals(30 * min, feita.atendimento(agora))
         assertEquals(listOf("menos de 1 min", "35 min", "1h10", "2h", "1d 2h"), listOf(1L, 35 * min, 70 * min, 120 * min, 26 * 60 * min).map(::duracao))
         assertEquals("14:25", horario(agora - 35 * min, agora)); assertEquals("31/12 15:00", horario(agora - 24 * 60 * min, agora))
         val ontem = feita.copy(id = 3, encerradaEm = agora - 24 * 60 * min)
         val r = resumir(listOf("A", "B"), listOf(campo, feita, ontem, campo.copy(id = 4, equipe = "Antiga")), agora)
-        assertEquals(listOf("A", "B", "Antiga"), r.map { it.equipe }); assertEquals(listOf(1, 0, 1), r.map { it.emCampo.size })
+        assertEquals(listOf("A", "B", "Antiga"), r.map { it.equipe }); assertEquals(listOf(1, 0, 1), r.map { it.fila.size })
         assertEquals(1, r[0].concluidasHoje); assertEquals(30 * min, r[0].mediaHoje); assertNull(r[1].mediaHoje)
     }
 

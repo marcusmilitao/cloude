@@ -126,7 +126,7 @@ fun App(compartilhado: String?, conversa: Uri?, consumido: () -> Unit) {
             "Você enviou a OS?", "${o.titulo}\n${o.endereco}\n\nConfirme só se a mensagem para ${p.equipe} saiu no WhatsApp.", "Sim, enviei", "Não enviei", fechar, fechaFora = false,
         ) {
             val n = banco.mudar(listOf(p.ordem), Situacao.DESPACHADA, p.equipe)
-            Toast.makeText(context, if (n == 1) "OS em campo com ${p.equipe}" else "A situação da OS não mudou", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, if (n == 1) "${p.equipe}: ${banco.ordem(p.ordem)?.situacaoNaFila(posicoes(banco.ordens())[p.ordem])}" else "A situação da OS não mudou", Toast.LENGTH_LONG).show()
             fechar()
         }
     }

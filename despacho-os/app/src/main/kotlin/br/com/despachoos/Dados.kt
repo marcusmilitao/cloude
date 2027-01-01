@@ -14,7 +14,8 @@ import java.security.MessageDigest
 
 enum class Situacao(val aba: String, val nome: String) {
     NOVA("Novas", "Nova"),
-    DESPACHADA("Em campo", "Em campo"),
+    /** Entregue a uma equipe: a primeira está em atendimento e as demais aguardam na fila dela (ver [filas]). */
+    DESPACHADA("Em atendimento", "Em atendimento"),
     CONFERIR("A conferir", "A conferir"),
     CONCLUIDA("Concluídas", "Concluída"),
     CANCELADA("Canceladas", "Cancelada"),
@@ -41,6 +42,8 @@ data class Ordem(
     val tipo: String = "",
     val protocolo156: String = "",
     val data: String = "",
+    /** Quando chegou a vez dela na fila da equipe; 0 enquanto aguarda. */
+    val iniciadaEm: Long = 0,
 ) {
     val simulada get() = remetente == SIMULACAO
     val titulo get() = if (numero.isNotBlank()) numero else if (protocolo156.isNotBlank()) "156: $protocolo156" else "OS sem nº · #$id"
@@ -76,7 +79,7 @@ private val NOVAS_V2 = listOf("prioridade", "tipo", "protocolo156", "data")
 private val COLUNAS = listOf("numero", "cliente", "telefone", "endereco", "bairro", "cidade", "servico", "alerta", "equipe", "mensagem", "remetente") + NOVAS_V2
 
 /** Banco local com as ordens, o histórico e as mensagens já lidas. */
-class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "despacho.db", null, 2) {
+class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "despacho.db", null, 3) {
     /** Muda a cada gravação; as telas observam para recarregar. */
     val versao = MutableStateFlow(0)
 
@@ -85,7 +88,7 @@ class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "d
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             "CREATE TABLE ordem(id INTEGER PRIMARY KEY AUTOINCREMENT, situacao TEXT NOT NULL, criada_em INTEGER NOT NULL, " +
-                "despachada_em INTEGER NOT NULL, encerrada_em INTEGER NOT NULL, " + COLUNAS.joinToString { "$it TEXT NOT NULL" } + ")"
+                "despachada_em INTEGER NOT NULL, encerrada_em INTEGER NOT NULL, iniciada_em INTEGER NOT NULL DEFAULT 0, " + COLUNAS.joinToString { "$it TEXT NOT NULL" } + ")"
         )
         db.execSQL("CREATE TABLE evento(ordem INTEGER NOT NULL REFERENCES ordem(id) ON DELETE CASCADE, quando INTEGER NOT NULL, texto TEXT NOT NULL)")
         db.execSQL("CREATE TABLE lida(chave TEXT PRIMARY KEY, quando INTEGER NOT NULL)")
@@ -93,10 +96,15 @@ class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "d
 
     override fun onUpgrade(db: SQLiteDatabase, antiga: Int, nova: Int) {
         if (antiga < 2) for (c in NOVAS_V2) db.execSQL("ALTER TABLE ordem ADD COLUMN $c TEXT NOT NULL DEFAULT ''")
+        if (antiga < 3) {
+            db.execSQL("ALTER TABLE ordem ADD COLUMN iniciada_em INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("UPDATE ordem SET iniciada_em=despachada_em WHERE situacao='CONCLUIDA'")
+            avancarFilas(db, null)
+        }
     }
 
     private fun valores(o: Ordem) = ContentValues().apply {
-        put("situacao", o.situacao.name); put("criada_em", o.criadaEm); put("despachada_em", o.despachadaEm); put("encerrada_em", o.encerradaEm)
+        put("situacao", o.situacao.name); put("criada_em", o.criadaEm); put("despachada_em", o.despachadaEm); put("encerrada_em", o.encerradaEm); put("iniciada_em", o.iniciadaEm)
         listOf(o.numero, o.cliente, o.telefone, o.endereco, o.bairro, o.cidade, o.servico, o.alerta, o.equipe, o.mensagem, o.remetente, o.prioridade, o.tipo, o.protocolo156, o.data)
             .forEachIndexed { i, v -> put(COLUNAS[i], v) }
     }
@@ -107,11 +115,13 @@ class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "d
         return Ordem(
             l("id"), Situacao.valueOf(t("situacao")), t("numero"), t("cliente"), t("telefone"), t("endereco"), t("bairro"), t("cidade"),
             t("servico"), t("alerta"), t("equipe"), t("mensagem"), t("remetente"), l("criada_em"), l("despachada_em"), l("encerrada_em"),
-            t("prioridade"), t("tipo"), t("protocolo156"), t("data"),
+            t("prioridade"), t("tipo"), t("protocolo156"), t("data"), l("iniciada_em"),
         )
     }
 
-    fun ordens(): List<Ordem> = readableDatabase.rawQuery("SELECT * FROM ordem ORDER BY criada_em DESC, id DESC", null)
+    fun ordens(): List<Ordem> = ordens(readableDatabase)
+
+    private fun ordens(db: SQLiteDatabase): List<Ordem> = db.rawQuery("SELECT * FROM ordem ORDER BY criada_em DESC, id DESC", null)
         .use { c -> buildList { while (c.moveToNext()) add(ler(c)) } }
 
     fun ordem(id: Long): Ordem? = readableDatabase.rawQuery("SELECT * FROM ordem WHERE id=?", arrayOf("$id")).use { if (it.moveToFirst()) ler(it) else null }
@@ -125,8 +135,24 @@ class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "d
         return try { bloco(db).also { db.setTransactionSuccessful() } } finally { db.endTransaction(); versao.update { it + 1 } }
     }
 
+    /**
+     * Garante uma só OS em atendimento por equipe: se a vaga abriu, a primeira da fila assume.
+     * [agora] é quando a vaga abriu; nulo, para dados antigos, calcula pelo que está registrado.
+     */
+    private fun avancarFilas(db: SQLiteDatabase, agora: Long?) {
+        val todas = ordens(db)
+        for ((equipe, fila) in filas(todas)) {
+            val primeira = fila.first()
+            for (o in fila.drop(1)) if (o.iniciadaEm > 0) db.execSQL("UPDATE ordem SET iniciada_em=0 WHERE id=${o.id}")
+            if (primeira.iniciadaEm > 0) continue
+            val inicio = maxOf(primeira.despachadaEm, agora ?: todas.filter { it.equipe == equipe }.maxOf { it.encerradaEm })
+            db.execSQL("UPDATE ordem SET iniciada_em=$inicio WHERE id=${primeira.id}")
+            if (agora != null && primeira.despachadaEm < agora) evento(db, primeira.id, Evento(agora, "Saiu da fila: em atendimento com $equipe"))
+        }
+    }
+
     /** Insere (id 0) ou atualiza a ordem e registra o que aconteceu. */
-    fun salvar(o: Ordem, evento: String): Long = gravar { db -> salvar(db, o, evento) }
+    fun salvar(o: Ordem, evento: String): Long = gravar { db -> salvar(db, o, evento).also { avancarFilas(db, null) } }
 
     private fun salvar(db: SQLiteDatabase, o: Ordem, evento: String): Long {
         val id = if (o.id == 0L) db.insertOrThrow("ordem", null, valores(o)) else o.id.also { db.update("ordem", valores(o), "id=?", arrayOf("$it")) }
@@ -138,7 +164,7 @@ class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "d
         db.insertOrThrow("evento", null, ContentValues().apply { put("ordem", id); put("quando", e.quando); put("texto", e.texto) })
     }
 
-    fun excluir(ids: Collection<Long>) = gravar { db -> for (id in ids) db.delete("ordem", "id=?", arrayOf("$id")) }
+    fun excluir(ids: Collection<Long>) = gravar { db -> for (id in ids) db.delete("ordem", "id=?", arrayOf("$id")); avancarFilas(db, System.currentTimeMillis()) }
 
     /** Outra ordem ainda válida com o mesmo protocolo. */
     fun repetida(numero: String, protocolo156: String, menos: Long = 0, comSimuladas: Boolean = false): Ordem? =
@@ -168,20 +194,22 @@ class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "d
         mensagens.count { receber(grupo, it.remetente, it.texto, it.quando, "Recuperada da conversa exportada", forcar = true) != null }
     }
 
-    /** Muda a situação de uma ou mais OS. As que estão em "A conferir" ficam de fora: precisam ser conferidas antes. */
+    /** Muda a situação de uma ou mais OS; despachadas juntas, entram na fila na ordem recebida. As que estão em "A conferir" ficam de fora: precisam ser conferidas antes. */
     fun mudar(ids: Collection<Long>, situacao: Situacao, equipe: String = ""): Int = gravar { db ->
         val agora = System.currentTimeMillis()
-        ids.mapNotNull(::ordem).filter { it.situacao != Situacao.CONFERIR }.onEach { o ->
+        ids.mapNotNull(::ordem).filter { it.situacao != Situacao.CONFERIR }.onEachIndexed { i, o ->
             when (situacao) {
-                Situacao.NOVA, Situacao.CONFERIR -> salvar(db, o.copy(situacao = Situacao.NOVA, equipe = "", despachadaEm = 0, encerradaEm = 0), "Voltou para Novas")
-                Situacao.DESPACHADA -> salvar(db, o.copy(situacao = situacao, equipe = equipe, despachadaEm = agora, encerradaEm = 0), "Despachada para $equipe")
+                Situacao.NOVA, Situacao.CONFERIR -> salvar(db, o.copy(situacao = Situacao.NOVA, equipe = "", despachadaEm = 0, encerradaEm = 0, iniciadaEm = 0), "Voltou para Novas")
+                // Reenviar para a mesma equipe não tira a OS do lugar dela na fila.
+                Situacao.DESPACHADA -> if (o.situacao == situacao && o.equipe == equipe) evento(db, o.id, Evento(agora, "Enviada de novo para $equipe"))
+                    else salvar(db, o.copy(situacao = situacao, equipe = equipe, despachadaEm = agora + i, encerradaEm = 0, iniciadaEm = 0), "Despachada para $equipe")
                 Situacao.CONCLUIDA -> salvar(db, o.copy(situacao = situacao, encerradaEm = agora), if (o.equipe.isBlank()) "Concluída" else "Concluída por ${o.equipe}")
                 Situacao.CANCELADA -> salvar(db, o.copy(situacao = situacao, encerradaEm = agora), "Cancelada")
             }
-        }.size
+        }.size.also { avancarFilas(db, agora) }
     }
 
-    fun excluirSimuladas() = gravar { it.delete("ordem", "remetente=?", arrayOf(SIMULACAO)) }
+    fun excluirSimuladas() = gravar { db -> db.delete("ordem", "remetente=?", arrayOf(SIMULACAO)).also { avancarFilas(db, System.currentTimeMillis()) } }
 
     fun exportar(): JSONArray = JSONArray().apply {
         for (o in ordens()) put(JSONObject().apply {
@@ -199,12 +227,14 @@ class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "d
             val cv = ContentValues().apply {
                 put("situacao", Situacao.valueOf(j.getString("situacao")).name)
                 for (k in listOf("criada_em", "despachada_em", "encerrada_em")) put(k, j.getLong(k))
+                put("iniciada_em", if (j.has("iniciada_em")) j.getLong("iniciada_em") else if (j.getString("situacao") == "CONCLUIDA") j.getLong("despachada_em") else 0)
                 for (k in COLUNAS) put(k, if (k in NOVAS_V2) j.optString(k) else j.getString(k))
             }
             val id = db.insertOrThrow("ordem", null, cv)
             val ev = j.getJSONArray("eventos")
             for (k in 0 until ev.length()) evento(db, id, Evento(ev.getJSONObject(k).getLong("quando"), ev.getJSONObject(k).getString("texto")))
         }
+        avancarFilas(db, null)
     }
 
     companion object {

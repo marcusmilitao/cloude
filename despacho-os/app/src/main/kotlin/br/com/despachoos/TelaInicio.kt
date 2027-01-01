@@ -68,9 +68,11 @@ fun TelaInicio(abrir: (Long) -> Unit, nova: () -> Unit, ajustes: () -> Unit, equ
                 trailingIcon = { if (busca.isNotEmpty()) IconButton({ busca = "" }) { Icon(Icons.Default.Close, "Limpar busca") } },
             )
             val todas = ordens ?: return@Column
+            val filas = remember(todas) { filas(todas) }
+            val posicoes = remember(todas) { posicoes(todas) }
             if (busca.isBlank()) ScrollableTabRow(aba.ordinal, edgePadding = 8.dp) {
                 for (s in Situacao.entries) {
-                    val n = todas.count { it.situacao == s }
+                    val n = if (s == Situacao.DESPACHADA) filas.size else todas.count { it.situacao == s }
                     Tab(aba == s, { aba = s; equipe = ""; if (selecao != null) selecao = emptyList() }, text = { Text(if (n > 0) "${s.aba} ($n)" else s.aba) })
                 }
             }
@@ -78,7 +80,7 @@ fun TelaInicio(abrir: (Long) -> Unit, nova: () -> Unit, ajustes: () -> Unit, equ
             val lista = if (termos.isEmpty()) todas.filter { it.situacao == aba }.let { l -> 
                 when (aba) {
                     Situacao.NOVA -> l.sortedBy { it.ordemDePrioridade }
-                    Situacao.DESPACHADA -> l.filter { equipe.isEmpty() || it.equipe == equipe }.sortedBy { it.despachadaEm }
+                    Situacao.DESPACHADA -> (cadastradas + filas.keys).distinct().filter { equipe.isEmpty() || it == equipe }.flatMap { filas[it].orEmpty() }
                     Situacao.CONCLUIDA -> l.filter { equipe.isEmpty() || it.equipe == equipe }.sortedByDescending { it.encerradaEm }
                     else -> l
                 }
@@ -91,7 +93,7 @@ fun TelaInicio(abrir: (Long) -> Unit, nova: () -> Unit, ajustes: () -> Unit, equ
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
                     for (nome in listOf("") + (cadastradas + daAba.map { it.equipe }.filter { it.isNotBlank() }).distinct()) {
                         val n = if (nome.isEmpty()) daAba.size else daAba.count { it.equipe == nome }
-                        FilterChip(equipe == nome, { equipe = nome; if (selecao != null) selecao = emptyList() }, { Text("${nome.ifEmpty { "Todas" }}: $n") })
+                        FilterChip(equipe == nome, { equipe = nome; if (selecao != null) selecao = emptyList() }, { Text("${nome.ifEmpty { "Todas" }}: " + if (aba == Situacao.CONCLUIDA) "$n" else if (nome.isNotEmpty()) quantidade(n) else "${filas.size}" + if (n > filas.size) " + ${n - filas.size} na fila" else "") })
                     }
                 }
             }
@@ -107,7 +109,11 @@ fun TelaInicio(abrir: (Long) -> Unit, nova: () -> Unit, ajustes: () -> Unit, equ
             ) else LazyColumn(contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(lista, { it.id }) { o ->
                     val s = selecao
-                    CartaoOrdem(o, agora, termos.isNotEmpty(), s?.let { o.id in it }) { if (s == null) abrir(o.id) else selecao = if (o.id in s) s - o.id else s + o.id }
+                    if (termos.isEmpty() && aba == Situacao.DESPACHADA && posicoes[o.id] == 0) Row(Modifier.padding(top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(o.equipe, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(filas[o.equipe].orEmpty().size.let { if (it > 1) "${it - 1} na fila" else "Fila vazia" }, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    CartaoOrdem(o, agora, posicoes[o.id], termos.isNotEmpty(), s?.let { o.id in it }) { if (s == null) abrir(o.id) else selecao = if (o.id in s) s - o.id else s + o.id }
                 }
             }
         }
@@ -130,7 +136,7 @@ fun MarcarTodas(marcadas: Int, total: Int, marcar: () -> Unit, desmarcar: () -> 
 }
 
 @Composable
-private fun CartaoOrdem(o: Ordem, agora: Long, mostrarSituacao: Boolean, marcada: Boolean?, abrir: () -> Unit) = Card(
+private fun CartaoOrdem(o: Ordem, agora: Long, posicao: Int?, mostrarSituacao: Boolean, marcada: Boolean?, abrir: () -> Unit) = Card(
     onClick = abrir, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLow),
 ) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -146,28 +152,31 @@ private fun CartaoOrdem(o: Ordem, agora: Long, mostrarSituacao: Boolean, marcada
         if (resumo.isNotEmpty()) Text(resumo, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = if (o.ordemDePrioridade < 2) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
         if (o.servico.isNotBlank() && o.endereco.isNotBlank())
             Text(o.servico, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        LinhaDeTempos(o, agora)
+        LinhaDeTempos(o, agora, posicao)
         if (o.simulada) Text("SIMULAÇÃO", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary)
         if (o.equipe.isNotBlank() || mostrarSituacao)
-            Text(listOf(o.situacao.nome.takeIf { mostrarSituacao }.orEmpty(), o.equipe).filter { it.isNotBlank() }.joinToString(" · "), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+            Text(listOf(o.situacaoNaFila(posicao).takeIf { mostrarSituacao }.orEmpty(), o.equipe).filter { it.isNotBlank() }.joinToString(" · "), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
         if (o.alerta.isNotBlank() && o.situacao == Situacao.CONFERIR) Aviso(Icons.Default.Warning, o.alerta, Modifier.padding(top = 4.dp))
     }
 }
 
-/** Horário de abertura e de despacho, com o tempo que mais importa na situação atual em destaque. */
+/** Horários de abertura, despacho e início, com o tempo que mais importa na situação atual em destaque. */
 @Composable
-fun LinhaDeTempos(o: Ordem, agora: Long) {
+fun LinhaDeTempos(o: Ordem, agora: Long, posicao: Int?) {
     val context = LocalContext.current
     val ajustes = remember { Ajustes(context) }
     val atendimento = o.atendimento(agora)
     val (destaque, limite) = when (o.situacao) {
-        Situacao.DESPACHADA -> "Em campo há ${duracao(atendimento ?: 0L)}" to ((atendimento ?: 0L) to ajustes.limiteAtendimento)
+        Situacao.DESPACHADA ->
+            if ((posicao ?: 0) > 0) "Aguardando $posicao · esperando há ${duracao(o.espera(agora))}" to (o.espera(agora) to ajustes.limiteEspera)
+            else "Em atendimento há ${duracao(atendimento ?: 0L)}" to ((atendimento ?: 0L) to ajustes.limiteAtendimento)
         Situacao.CONCLUIDA -> (if (atendimento != null) "Atendida em ${duracao(atendimento)}" else "Concluída") to ((atendimento ?: 0L) to ajustes.limiteAtendimento)
         Situacao.CANCELADA -> return
         else -> "Esperando há ${duracao(o.espera(agora))}" to (o.espera(agora) to ajustes.limiteEspera)
     }
     val vencida = limite.second > 0 && limite.first > limite.second * 60_000L
-    val resto = listOfNotNull("aberta ${horario(o.criadaEm, agora)}", if (o.despachadaEm > 0) "despachada ${horario(o.despachadaEm, agora)}" else null, if (o.despachadaEm > 0) "esperou ${duracao(o.espera(agora))}" else null)
+    val resto = listOfNotNull("aberta ${horario(o.criadaEm, agora)}", if (o.despachadaEm > 0) "despachada ${horario(o.despachadaEm, agora)}" else null, 
+        if (o.iniciadaEm > o.despachadaEm + 60_000) "iniciada ${horario(o.iniciadaEm, agora)}" else null, if (o.iniciadaEm > 0) "esperou ${duracao(o.espera(agora))}" else null)
     Row(Modifier.padding(top = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Icon(Icons.Default.Schedule, null, Modifier.size(18.dp), tint = if (vencida) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
         Column {

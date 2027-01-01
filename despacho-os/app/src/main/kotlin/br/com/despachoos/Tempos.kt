@@ -9,11 +9,23 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-/** Da abertura da OS até o despacho; enquanto não for despachada, continua contando. */
-fun Ordem.espera(agora: Long): Long = ((if (despachadaEm > 0) despachadaEm else if (encerradaEm > 0) encerradaEm else agora) - criadaEm).coerceAtLeast(0)
+/** Da abertura da OS até a equipe começar; na fila, continua contando. */
+fun Ordem.espera(agora: Long): Long = ((if (iniciadaEm > 0) iniciadaEm else if (encerradaEm > 0) encerradaEm else agora) - criadaEm).coerceAtLeast(0)
 
-/** Do despacho até a conclusão; nulo se ainda não foi despachada. */
-fun Ordem.atendimento(agora: Long): Long? = if (despachadaEm == 0L) null else ((if (encerradaEm > 0) encerradaEm else agora) - despachadaEm).coerceAtLeast(0)
+/** Do início do atendimento até a conclusão; nulo se ainda não chegou a vez dela. */
+fun Ordem.atendimento(agora: Long): Long? = if (iniciadaEm == 0L) null else ((if (encerradaEm > 0) encerradaEm else agora) - iniciadaEm).coerceAtLeast(0)
+
+/** As OS abertas de cada equipe, na ordem: a primeira em atendimento, depois as que aguardam, conforme foram despachadas. */
+fun filas(ordens: List<Ordem>): Map<String, List<Ordem>> = ordens.filter { it.situacao == Situacao.DESPACHADA }
+    .sortedWith(compareBy({ it.iniciadaEm == 0L }, { it.despachadaEm }, { it.id })).groupBy { it.equipe }
+
+/** Lugar de cada OS aberta na fila da equipe: 0 em atendimento, 1 aguardando 1... */
+fun posicoes(ordens: List<Ordem>): Map<Long, Int> = filas(ordens).values.flatMap { f -> f.mapIndexed { i, o -> o.id to i } }.toMap()
+
+fun Ordem.situacaoNaFila(posicao: Int?): String = if (situacao == Situacao.DESPACHADA && (posicao ?: 0) > 0) "Aguardando $posicao" else situacao.nome
+
+/** "1 + 2 na fila" */
+fun quantidade(abertas: Int): String = if (abertas > 1) "1 + ${abertas - 1} na fila" else "$abertas"
 
 fun duracao(ms: Long): String {
     val min = ms / 60_000
@@ -32,20 +44,16 @@ fun inicioDoDia(agora: Long): Long = Calendar.getInstance().apply {
 /** Só a hora para hoje; com a data nos outros dias. */
 fun horario(t: Long, agora: Long): String = SimpleDateFormat(if (t >= inicioDoDia(agora)) "HH:mm" else "dd/MM HH:mm", Locale("pt", "BR")).format(Date(t))
 
-/** A referência de onde a equipe está: sempre a última despachada, aberta ou já concluída. */
-fun ultimaDespachada(ordens: List<Ordem>, equipe: String): Ordem? =
-    ordens.filter { it.equipe == equipe && it.despachadaEm > 0 && (it.situacao == Situacao.DESPACHADA || it.situacao == Situacao.CONCLUIDA) }.maxWithOrNull(compareBy({ it.despachadaEm }, { it.id }))
+/** [fila]: a primeira está em atendimento e as demais aguardam. */
+data class Resumo(val equipe: String, val fila: List<Ordem>, val concluidasHoje: Int, val mediaHoje: Long?)
 
-data class Resumo(val equipe: String, val emCampo: List<Ordem>, val concluidasHoje: Int, val mediaHoje: Long?, val ultima: Ordem?)
-
-/** Um resumo por equipe cadastrada e também por nome antigo que ainda tenha OS em campo. */
+/** Um resumo por equipe cadastrada e também por nome antigo que ainda tenha OS aberta. */
 fun resumir(equipes: List<String>, ordens: List<Ordem>, agora: Long): List<Resumo> {
-    val outras = ordens.filter { it.situacao == Situacao.DESPACHADA && it.equipe.isNotBlank() }.map { it.equipe }
-    return (equipes + outras).distinct().map { nome ->
-        val dela = ordens.filter { it.equipe == nome }
-        val hoje = dela.filter { it.situacao == Situacao.CONCLUIDA && it.encerradaEm >= inicioDoDia(agora) }
+    val filas = filas(ordens)
+    return (equipes + filas.keys.filter { it.isNotBlank() }).distinct().map { nome ->
+        val hoje = ordens.filter { it.equipe == nome && it.situacao == Situacao.CONCLUIDA && it.encerradaEm >= inicioDoDia(agora) }
         val tempos = hoje.mapNotNull { it.atendimento(agora) }
-        Resumo(nome, dela.filter { it.situacao == Situacao.DESPACHADA }.sortedBy { it.despachadaEm }, hoje.size, if (tempos.isEmpty()) null else tempos.average().toLong(), ultimaDespachada(dela, nome))
+        Resumo(nome, filas[nome].orEmpty(), hoje.size, if (tempos.isEmpty()) null else tempos.average().toLong())
     }
 }
 

@@ -172,7 +172,7 @@ class AppTest {
         banco.salvar(Ordem(numero = "P8", endereco = "Av. Manoel Elias, 300", bairro = "Mário Quintana", situacao = Situacao.DESPACHADA, equipe = "Equipe 3", despachadaEm = agora - 3_000_000), "x")
         esperar("Novas (1)"); tela.onNodeWithText("P7").performClick(); esperar("mais próxima"); tela.onNodeWithText("Ver equipes e informar posição").performScrollTo(); foto("10-sugestao")
         tela.onNodeWithText("Equipe 3 · mais próxima", substring = true).assertExists()
-        tela.onNodeWithText("Ver equipes e informar posição").performClick(); esperar("1 em campo"); foto("11-equipes")
+        tela.onNodeWithText("Ver equipes e informar posição").performClick(); esperar("Em atendimento há"); foto("11-equipes")
         tela.onAllNodesWithText("Está agora em")[0].performScrollTo().performTextInput("Av. Manoel Elias 1400")
         tela.onNodeWithContentDescription("Salvar Está agora em").performClick()
         tela.waitUntil(5000) { tela.waitForIdle(); Ajustes(ctx).equipes[0].onde.isNotEmpty() }
@@ -185,11 +185,41 @@ class AppTest {
         campo("K1", "Equipe 1", 130); campo("K2", "Equipe 1", 25); campo("K3", "Equipe 2", 50)
         banco.salvar(Ordem(numero = "K4", endereco = "Rua F, 1", situacao = Situacao.CONCLUIDA, equipe = "Equipe 2", criadaEm = agora - 3, despachadaEm = agora - 2, encerradaEm = agora), "x")
         Ajustes(ctx).limiteAtendimento = 120
-        esperar("Em campo (3)"); tela.onNodeWithText("Em campo (3)").performClick(); esperar("Todas: 3"); foto("12-por-equipe")
-        tela.onNodeWithText("Equipe 3: 0").assertExists(); tela.onNodeWithText("Equipe 1: 2").performClick()
-        esperar("Em campo há 2h10 · passou do prazo"); tela.onNodeWithText("Em campo há 25 min").assertExists(); tela.onNodeWithText("K3").assertDoesNotExist()
-        tela.onNodeWithContentDescription("Equipes").performClick(); esperar("Última despachada"); foto("13-painel")
+        esperar("Em atendimento (2)"); tela.onNodeWithText("Em atendimento (2)").performClick(); esperar("Todas: 2 + 1 na fila"); foto("12-por-equipe")
+        tela.onNodeWithText("Equipe 3: 0").assertExists(); tela.onNodeWithText("Equipe 1: 1 + 1 na fila").performClick()
+        esperar("Em atendimento há 2h10 · passou do prazo"); tela.onNodeWithText("Aguardando 1 · esperando há 37 min").assertExists(); tela.onNodeWithText("K3").assertDoesNotExist()
+        tela.onNodeWithContentDescription("Equipes").performClick(); esperar("Última da fila"); foto("13-painel")
         tela.onNodeWithText("Total").assertExists()
+    }
+
+    @Test fun umaEmAtendimentoEAsDemaisNaFila() {
+        val ids = (1..4).map { banco.salvar(Ordem(numero = "F$it", endereco = "Rua A, $it"), "x") }
+        fun fila(e: String = "Equipe 1") = filas(banco.ordens())[e].orEmpty().map { it.numero }
+        fun uma() = banco.ordens().filter { it.situacao == Situacao.DESPACHADA }.groupBy { it.equipe }.values.all { f -> f.count { it.iniciadaEm > 0 } == 1 }
+        banco.mudar(listOf(ids[2], ids[0], ids[1]), Situacao.DESPACHADA, "Equipe 1"); Thread.sleep(5)
+        banco.mudar(listOf(ids[3]), Situacao.DESPACHADA, "Equipe 1")
+        assertEquals(listOf("F3", "F1", "F2", "F4"), fila()); assertTrue(uma())
+        banco.mudar(listOf(ids[2]), Situacao.DESPACHADA, "Equipe 1"); assertEquals("reenviar não muda o lugar", "F3", fila().first())
+        val antes = System.currentTimeMillis(); banco.mudar(listOf(ids[2]), Situacao.CONCLUIDA)
+        assertEquals(listOf("F1", "F2", "F4"), fila()); assertTrue(uma()); assertTrue(banco.ordem(ids[0])!!.iniciadaEm >= antes); assertTrue(banco.eventos(ids[0]).any { it.texto.startsWith("Saiu da fila") })
+        banco.mudar(listOf(ids[2]), Situacao.DESPACHADA, "Equipe 1"); assertEquals("reaberta vai para o fim", listOf("F1", "F2", "F4", "F3"), fila())
+        banco.mudar(listOf(ids[0]), Situacao.DESPACHADA, "Equipe 2"); assertEquals(listOf("F1"), fila("Equipe 2")); assertEquals("F2", fila().first())
+        banco.excluir(listOf(ids[1])); assertEquals(listOf("F4", "F3"), fila()); assertTrue(uma())
+        banco.importar(banco.exportar()); assertEquals(listOf("F4", "F3"), fila()); assertTrue(uma())
+        val velha = banco.exportar().also { a -> for (i in 0 until a.length()) a.getJSONObject(i).remove("iniciada_em") }
+        banco.importar(velha); assertEquals(listOf("F4", "F3"), fila()); assertTrue(uma())
+    }
+
+    @Test fun concluiPelaEdicaoEAFilaAnda() {
+        val a = banco.salvar(Ordem(numero = "E1", endereco = "Rua A, 1"), "x"); val b = banco.salvar(Ordem(numero = "E2", endereco = "Rua B, 2"), "x")
+        banco.mudar(listOf(a, b), Situacao.DESPACHADA, "Equipe 1")
+        esperar("Em atendimento (1)"); tela.onNodeWithText("Em atendimento (1)").performClick(); esperar("E1"); tela.onNodeWithText("E1").performClick()
+        esperar("Marcar como concluída"); tela.onNodeWithContentDescription("Editar").performClick()
+        esperar("Em atendimento · Equipe 1"); tela.onNodeWithText("Situação").performClick(); esperar("Concluída"); tela.onNodeWithText("Concluída").performClick()
+        esperar("A fila da Equipe 1 anda"); foto("14-editar"); assertEquals("só muda ao salvar", Situacao.DESPACHADA, banco.ordem(a)!!.situacao)
+        tela.onNodeWithText("Salvar").performClick(); esperar("Reabrir OS")
+        assertEquals(Situacao.CONCLUIDA, banco.ordem(a)!!.situacao); assertEquals("Equipe 1", banco.ordem(a)!!.equipe)
+        assertEquals(0, posicoes(banco.ordens())[b]); assertTrue(banco.ordem(b)!!.iniciadaEm > 0)
     }
 
     @Test fun respondeCitando() {
@@ -211,9 +241,9 @@ class AppTest {
         esperar("Novas (3)")
         tela.onNodeWithContentDescription("Selecionar várias").performClick()
         tela.onNodeWithText("N1").performClick(); tela.onNodeWithText("N2").performClick(); esperar("2 marcadas"); foto("9-selecao")
-        tela.onNodeWithContentDescription("Mudar situação").performClick(); tela.onNodeWithText("Em campo com Equipe 2").performClick(); esperar("Em campo (2)")
+        tela.onNodeWithContentDescription("Mudar situação").performClick(); tela.onNodeWithText("Despachar para Equipe 2").performClick(); esperar("Em atendimento (1)")
         assertEquals(setOf("N1", "N2"), banco.ordens().filter { it.equipe == "Equipe 2" && it.situacao == Situacao.DESPACHADA }.map { it.numero }.toSet())
-        tela.onNodeWithText("Em campo (2)").performClick(); tela.onNodeWithContentDescription("Selecionar várias").performClick()
+        tela.onNodeWithText("Em atendimento (1)").performClick(); tela.onNodeWithContentDescription("Selecionar várias").performClick()
         tela.onNodeWithText("Marcar todas (2)").performClick(); tela.onNodeWithContentDescription("Excluir marcadas").performClick(); tela.onNodeWithText("Excluir").performClick()
         esperar("Nenhuma OS aqui.")
         assertEquals(setOf("N3", "C1"), banco.ordens().map { it.numero }.toSet())
@@ -242,9 +272,12 @@ class AppTest {
             db.execSQL("CREATE TABLE evento(ordem INTEGER NOT NULL REFERENCES ordem(id) ON DELETE CASCADE, quando INTEGER NOT NULL, texto TEXT NOT NULL)")
             db.execSQL("CREATE TABLE lida(chave TEXT PRIMARY KEY, quando INTEGER NOT NULL)")
             db.execSQL("INSERT INTO ordem VALUES(7,'NOVA',1,0,0," + textos.joinToString { "'$it'" } + ")")
+            fun aberta(id: Int, quando: Int) = db.execSQL("INSERT INTO ordem VALUES($id,'DESPACHADA',1,$quando,0," + textos.joinToString { "'$it'" } + ")")
+            aberta(8, 30); aberta(9, 20); db.execSQL("INSERT INTO ordem VALUES(10,'CONCLUIDA',1,5,25," + textos.joinToString { "'$it'" } + ")")
             db.version = 1
         }
-        val o = banco.ordens().single()
+        assertEquals(listOf(9L to 25L, 8L to 0L), filas(banco.ordens())["equipe"]!!.map { it.id to it.iniciadaEm }); assertEquals(5L, banco.ordem(10)!!.iniciadaEm)
+        val o = banco.ordem(7)!!
         assertEquals("endereco", o.endereco); assertEquals("", o.prioridade)
         banco.salvar(o.copy(prioridade = "Alta"), "x"); assertEquals("Alta", banco.ordem(7)!!.prioridade)
     }
