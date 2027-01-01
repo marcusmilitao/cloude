@@ -351,6 +351,32 @@ class AppTest {
         assertEquals("image/png", envio.type); assertTrue(ctx.contentResolver.openInputStream(envio.clipData!!.getItemAt(0).uri)!!.use { it.readBytes().size } > 10_000)
     }
 
+    @Test fun comparaTrajetosDasEquipes() {
+        org.junit.Assume.assumeFalse("base de ruas não gerada", Mapa.de(ctx).vazio)
+        Ajustes(ctx).equipes = listOf(Equipe("Equipe 1"), Equipe("Equipe 2"), Equipe("Equipe 3"), Equipe("Equipe 4"))
+        fun os(n: String, e: String, b: String, eq: String) = banco.salvar(Ordem(numero = n, endereco = e, bairro = b, equipe = eq, situacao = Situacao.DESPACHADA, despachadaEm = 5), "x")
+        os("C1", "Av. Assis Brasil, 3000", "Cristo Redentor", "Equipe 1"); os("C2", "Av. Getúlio Vargas, 900", "", "Equipe 2"); os("C3", "Av. Cavalhada, 2500", "Cavalhada", "Equipe 3")
+        banco.salvar(Ordem(numero = "C9", endereco = "Av. Icaraí, 1500"), "x")
+        esperar("Novas (1)"); tela.onNodeWithText("C9").performClick(); esperar("Comparar trajetos no mapa")
+        tela.onNodeWithText("Ver trajeto de todas no Google Maps").performScrollTo().performClick(); tela.waitForIdle()
+        val u = shadowOf(tela.activity).nextStartedActivity.data!!; val os9 = "Av. Icaraí, 1500, Porto Alegre - RS"
+        assertEquals("Av. Cavalhada, 2500, Porto Alegre - RS", u.getQueryParameter("origin")); assertEquals("Av. Assis Brasil, 3000, Cristo Redentor, Porto Alegre - RS", u.getQueryParameter("destination"))
+        assertEquals("$os9|Av. Getúlio Vargas, 900, Porto Alegre - RS|$os9", u.getQueryParameter("waypoints"))
+        val o9 = banco.ordens().single { it.numero == "C9" }
+        assertEquals(os9, android.net.Uri.parse(linkTodosTrajetos(listOf("A", "B"), o9)).getQueryParameter("waypoints"))
+        assertEquals(9, android.net.Uri.parse(linkTodosTrajetos(List(8) { "E$it" }, o9)).getQueryParameter("waypoints")!!.split('|').size)
+        tela.onNodeWithText("Comparar trajetos no mapa").performScrollTo(); foto("24-despachar"); tela.onNodeWithText("Comparar trajetos no mapa").performClick()
+        tela.waitUntil(15_000) { tela.onAllNodesWithContentDescription("Mapa com a OS e as equipes").fetchSemanticsNodes().isNotEmpty() }
+        tela.onNodeWithText("(Equipe 4) posição desconhecida").assertExists()
+        val ordem = tela.onAllNodesWithText(". (Equipe", substring = true).fetchSemanticsNodes().sortedBy { it.positionInRoot.y }.map { n -> n.config[androidx.compose.ui.semantics.SemanticsProperties.Text].first().text }
+        assertEquals(listOf("1. (Equipe 3) Av. Cavalhada, 2500", "2. (Equipe 2) Av. Getúlio Vargas, 900", "3. (Equipe 1) Av. Assis Brasil, 3000, Cristo Redentor").sorted(), ordem.sorted()); assertEquals(3, ordem.size)
+        tela.onNodeWithText("2. (Equipe 2) Av. Getúlio Vargas, 900").performScrollTo().performClick(); tela.waitForIdle()
+        assertTrue(shadowOf(tela.activity).nextStartedActivity.dataString!!.let { "origin=Av.%20Get" in it && "Equipe" !in it })
+        val m = Mapa.de(ctx); val s = sugerirEquipes(banco.ordens().single { it.numero == "C9" }, Ajustes(ctx).equipes, banco.ordens(), m)
+        val b = desenharTrajetos(s[0].para!!, "Av. Icaraí, 1500, Porto Alegre", s.map { Trajeto(it.equipe.nome, it.de, if (it.de == null) "" else it.origem, it.km?.let { k -> "~${distancia(k)}" }.orEmpty()) }, m)
+        System.getenv("FOTOS")?.let { f -> File(f, "23-trajetos.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+    }
+
     @Test fun rotaComTransitoReordena() {
         org.junit.Assume.assumeFalse("base de ruas não gerada", Mapa.de(ctx).vazio)
         val antes = Rotas.buscar; val urls = java.util.Collections.synchronizedList(mutableListOf<String>())

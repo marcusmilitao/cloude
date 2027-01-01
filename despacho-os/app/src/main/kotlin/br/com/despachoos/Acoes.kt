@@ -10,10 +10,25 @@ import android.widget.Toast
 
 fun linkMapa(o: Ordem): String = "https://www.google.com/maps/search/?api=1&query=" + Uri.encode(o.enderecoCompleto.replace(Regex("\\([^)]*\\)"), "") + " - RS")
 
+private fun limpo(t: String) = Uri.encode(t.replace(Regex("\\([^)]*\\)"), "") + " - RS")
+
 /** Rota de carro no Google Maps, que mostra o caminho e o tempo com o trânsito do momento. */
 fun linkTrajeto(origem: String, o: Ordem): String {
-    fun limpo(t: String) = Uri.encode(t.replace(Regex("\\([^)]*\\)"), "") + " - RS")
     return "https://www.google.com/maps/dir/?api=1&origin=${limpo(origem)}&destination=${limpo(o.enderecoCompleto)}&travelmode=driving"
+}
+
+/** O Google Maps aceita até 9 paradas por link, o que dá 6 equipes. */
+const val MAXIMO_NO_MAPS = 6
+
+/**
+ * Os caminhos de várias equipes num link só. O Google Maps mostra uma rota por vez, então as paradas passam sempre pela OS:
+ * equipe 1 → OS → equipe 2 → OS → equipe 3. Assim cada caminho até a OS aparece desenhado. Com duas ou mais origens.
+ */
+fun linkTodosTrajetos(origens: List<String>, o: Ordem): String {
+    val os = limpo(o.enderecoCompleto)
+    val l = origens.take(MAXIMO_NO_MAPS).map(::limpo)
+    val paradas = listOf(os) + l.subList(1, l.size - 1).flatMap { listOf(it, os) }
+    return "https://www.google.com/maps/dir/?api=1&origin=${l.first()}&destination=${l.last()}&waypoints=${paradas.joinToString("%7C")}&travelmode=driving"
 }
 
 /**
@@ -66,6 +81,7 @@ fun Context.enviarParaEquipe(o: Ordem, e: Equipe): Boolean {
 
 fun Context.abrirMapa(o: Ordem) = abrir(Intent(Intent.ACTION_VIEW, Uri.parse(linkMapa(o))))
 fun Context.abrirTrajeto(origem: String, o: Ordem) = abrir(Intent(Intent.ACTION_VIEW, Uri.parse(linkTrajeto(origem, o))))
+fun Context.abrirTodosTrajetos(origens: List<String>, o: Ordem) = abrir(Intent(Intent.ACTION_VIEW, Uri.parse(linkTodosTrajetos(origens, o))))
 fun Context.abrirSite(u: String) = abrir(Intent(Intent.ACTION_VIEW, Uri.parse(u)))
 fun Context.ligar(t: String) = abrir(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + t.filter { it.isDigit() || it == '+' })))
 fun Context.abrirAcessoNotificacoes() = abrir(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))

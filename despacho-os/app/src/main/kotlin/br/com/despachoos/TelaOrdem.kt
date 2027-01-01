@@ -1,5 +1,12 @@
 package br.com.despachoos
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.Image
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.layout.*
@@ -85,6 +92,7 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
     val sugestoes by doBanco<List<Sugestao>?>(o, null) { b -> sugerirEquipes(o, equipes, b.ordens(), Mapa.de(context)) }
 
     val juntas = remember(o.mensagem) { Leitor.separar(o.mensagem).ocorrencias.size }
+    var comparando by remember { mutableStateOf<Comparacao?>(null) }
     var separando by rememberSaveable { mutableStateOf(false) }
     val chave = remember { Ajustes(context).let { if (it.usarRotas) it.chaveRotas else "" } }
     val acrescimo = remember { Ajustes(context).acrescimo }
@@ -138,12 +146,20 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
                 val consultando = consulta != null && rotas?.first != consulta && sugestoes!!.any { it.km != null }
                 if (consultando) { Text("Consultando o trânsito…"); LinearProgressIndicator(Modifier.fillMaxWidth()) }
                 fun minutos(s: Sugestao) = porRota[s.equipe.nome]?.minutos ?: s.km?.let { minutosDeDeslocamento(it, velocidade, acrescimo) }
+                fun percurso(s: Sugestao) = (porRota[s.equipe.nome]?.let { "${it.minutos} min · ${distancia(it.km)}" } ?: s.km?.let { "~${minutosDeDeslocamento(it, velocidade, acrescimo)} min · ~${distancia(kmPelasRuas(it, acrescimo))}" })?.let { it + if (s.exato) "" else " (endereço aproximado)" }.orEmpty()
                 val lista = if (consultando) emptyList() else (sugestoes ?: equipes.map { Sugestao(it, null, false, "", 0) }).sortedBy { if (porRota.isEmpty()) 0 else minutos(it) ?: Int.MAX_VALUE }.filter { enviaMensagem || o.situacao == Situacao.NOVA || it.equipe.nome != o.equipe }
                 val comDistancia = lista.any { it.km != null }
                 if (sugestoes != null && !consultando) Text(
                     if (comDistancia) (if (porRota.isNotEmpty()) "Da que chega antes para a que demora mais, pelas ruas e com o trânsito de agora (TomTom), a partir da OS de referência de cada equipe. Com ~ é estimativa." else "Da mais próxima para a mais distante, a partir da OS de referência de cada equipe. Distância estimada pelas ruas: linha reta mais $acrescimo%." + if (consulta != null) " O serviço de rotas não respondeu." else "") + if (o.alta) " Prioridade alta fura a fila." else "" else "Ainda não sei quem está mais perto: não localizei o endereço ou falta a posição das equipes.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                val destino = lista.firstNotNullOfOrNull { it.para }
+                if (comDistancia && destino != null) {
+                    OutlinedButton({ comparando = Comparacao(destino, lista.map { Trajeto(it.equipe.nome, it.de, if (it.de == null) "" else it.origem, percurso(it)) }) }, Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.Map, null); Spacer(Modifier.width(8.dp)); Text("Comparar trajetos no mapa")
+                    }
+                    BotaoTodosNoMaps(lista.filter { it.de != null }.map { it.origem }, o)
+                }
                 lista.forEachIndexed { i, s ->
                     val e = s.equipe
                     val enviar = { despachar(o, e) }
@@ -151,7 +167,7 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
                         Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
                             Text(e.nome + if (i == 0 && s.km != null) (if (porRota.isNotEmpty()) " · chega antes" else " · mais próxima") else "", style = MaterialTheme.typography.titleMedium)
                             val detalhe = if (sugestoes == null) "" else listOf(
-                                (porRota[e.nome]?.let { "${it.minutos} min · ${distancia(it.km)}" } ?: s.km?.let { "~${minutosDeDeslocamento(it, velocidade, acrescimo)} min · ~${distancia(kmPelasRuas(it, acrescimo))}" })?.let { it + if (s.exato) "" else " (endereço aproximado)" }.orEmpty(), s.motivo.ifEmpty { "posição desconhecida" },
+                                percurso(s), s.motivo.ifEmpty { "posição desconhecida" },
                                 if (o.situacao == Situacao.DESPACHADA && o.equipe == e.nome) "equipe atual" else if (s.abertas == 0) "livre" else "entra como aguardando ${s.entra}" + if (s.entra < s.abertas) ", na frente de ${s.abertas - s.entra}" else "",
                             ).filter { it.isNotEmpty() }.joinToString(" · ")
                             if (detalhe.isNotEmpty()) Text(detalhe, style = MaterialTheme.typography.bodySmall)
@@ -186,6 +202,7 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
     }
 
     if (mudando) MudarSituacao(1, { mudando = false }) { s, equipe -> banco.mudar(listOf(id), s, equipe); mudando = false }
+    comparando?.let { TelaComparar(o, it) { comparando = null } }
     if (separando) Confirmar("Separar em $juntas OS?", "Esta fica só com a própria ocorrência, relida da mensagem original. As outras entram na lista, menos as que já estão no app. O que não parecer ocorrência fica no histórico desta.", "Separar", "Voltar", { separando = false }) {
         val n = banco.separar(id, Ajustes(context).grupo); separando = false
         android.widget.Toast.makeText(context, if (n == 0) "Separada. As outras já estavam no app." else "Separada. Entraram mais $n OS.", android.widget.Toast.LENGTH_LONG).show()
@@ -195,6 +212,45 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
     }
     if (excluindo) Confirmar("Excluir ${o.titulo}?", "Ela e o histórico saem do aplicativo e não voltam. No WhatsApp nada muda.", "Excluir", "Voltar", { excluindo = false }) {
         excluindo = false; banco.excluir(listOf(id)); voltar()
+    }
+}
+
+/** Só com duas ou mais equipes; com uma, o "Ver trajeto" dela já basta. */
+@Composable
+private fun BotaoTodosNoMaps(origens: List<String>, o: Ordem) {
+    val context = LocalContext.current
+    if (origens.size > 1) OutlinedButton({ context.abrirTodosTrajetos(origens, o) }, Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.Directions, null); Spacer(Modifier.width(8.dp)); Text("Ver trajeto de todas no Google Maps")
+    }
+}
+
+private class Comparacao(val destino: Lugar, val trajetos: List<Trajeto>)
+
+/** Todas as equipes num mapa só, da mais próxima para a mais distante. */
+@Composable
+private fun TelaComparar(o: Ordem, c: Comparacao, fechar: () -> Unit) {
+    val context = LocalContext.current
+    val imagem by produceState<android.graphics.Bitmap?>(null, c) { value = withContext(Dispatchers.Default) { desenharTrajetos(c.destino, o.enderecoCompleto, c.trajetos, Mapa.de(context)) } }
+    Dialog(fechar, DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize()) {
+            TelaBase("Comparar trajetos", fechar) {
+                val b = imagem
+                if (b == null) { Text("Desenhando…"); LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                else Image(b.asImageBitmap(), "Mapa com a OS e as equipes", Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
+                Text("As linhas são retas, só para comparar. Toque numa equipe para ver o caminho pelas ruas no Google Maps.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                BotaoTodosNoMaps(c.trajetos.filter { it.de != null }.map { it.origem }, o)
+                c.trajetos.forEachIndexed { i, t ->
+                    OutlinedButton({ context.abrirTrajeto(t.origem, o) }, Modifier.fillMaxWidth(), enabled = t.de != null) {
+                        Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
+                            Text((if (t.de != null) "${i + 1}. " else "") + t.nome, style = MaterialTheme.typography.titleMedium)
+                            if (t.detalhe.isNotEmpty()) Text(t.detalhe, style = MaterialTheme.typography.bodySmall)
+                        }
+                        if (t.de != null) Icon(Icons.Default.Directions, null)
+                    }
+                }
+                if (b != null) TextButton({ context.compartilharMapa(b, "trajetos-das-equipes") }) { Icon(Icons.Default.Share, null); Spacer(Modifier.width(8.dp)); Text("Compartilhar mapa") }
+            }
+        }
     }
 }
 
