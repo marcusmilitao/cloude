@@ -51,9 +51,10 @@ class AppTest {
 
     private fun esperar(t: String) = tela.waitUntil(5000) { tela.onAllNodesWithText(t, substring = true).fetchSemanticsNodes().isNotEmpty() }
 
-    private val os1 = "OS: 4521\nCliente: Maria Souza\nEndereço: Av. Ipiranga, 1200 - Azenha\nTelefone: (51) 99876-5432\nServiço: Troca de medidor"
+    private val os1 = "*DESPACHO DE OCORRÊNCIA*\n\n*Prioridade:* Alta\n*Tipo de ocorrência:* Vistoria técnica\nOS: 4521\nCliente: Maria Souza\nEndereço: Av. Ipiranga, 1200 - Azenha\nTelefone: (51) 99876-5432\nServiço: Troca de medidor"
 
     @Test fun leSomenteOGrupoESemRepetir() {
+        Ajustes(ctx).grupo = ""
         GroupListener.tratar(ctx, aviso("Entrada OS", 1L to os1))
         assertEquals(0, banco.ordens().size); assertEquals(listOf("Entrada OS"), Ajustes(ctx).gruposVistos)
         Ajustes(ctx).grupo = "Entrada OS"
@@ -62,7 +63,7 @@ class AppTest {
         GroupListener.tratar(ctx, aviso("Entrada OS", 1L to os1))
         GroupListener.tratar(ctx, aviso("Entrada OS (2 mensagens)", 1L to os1, 2L to "ok, obrigado"))
         val l = banco.ordens()
-        assertEquals(listOf(Situacao.CONFERIR, Situacao.NOVA), l.map { it.situacao }); assertEquals("Central", l[1].remetente)
+        assertEquals(listOf(Situacao.NOVA), l.map { it.situacao }); assertEquals("Central", l[0].remetente)
         GroupListener.tratar(ctx, aviso("Entrada OS", 3L to os1))
         assertTrue(banco.ordens()[0].alerta.startsWith("Já existe"))
     }
@@ -71,7 +72,7 @@ class AppTest {
         Ajustes(ctx).equipes = listOf(Equipe("Equipe 1", "51 99999-0000"), Equipe("Equipe 2"), Equipe("Equipe 3"))
         Ajustes(ctx).grupo = "Entrada OS"
         val agora = System.currentTimeMillis()
-        GroupListener.tratar(ctx, aviso("Entrada OS", agora - 8_000_000 to os1, agora - 900_000 to "OS 4522 vazamento na Rua dos Andradas 1001, Centro Histórico", agora - 60_000 to "Rua A, 10 - Canoas/RS"))
+        GroupListener.tratar(ctx, aviso("Entrada OS", agora - 8_000_000 to os1, agora - 900_000 to "DESPACHO DE OCORRÊNCIA\nPrioridade: Baixa\nProtocolo CAD: 4522\nEnd: : Rua dos Andradas 1001 Centro Histórico\nDescrição: vazamento", agora - 60_000 to "DESPACHO DE OCORRÊNCIA\nEnd: Rua A, 10 - Canoas/RS"))
         esperar("Av. Ipiranga"); foto("1-inicio")
         tela.onNodeWithText("Av. Ipiranga", substring = true).performClick()
         esperar("Despachar para"); foto("2-ordem")
@@ -79,6 +80,7 @@ class AppTest {
         esperar("Você enviou a OS?")
         val i = shadowOf(tela.activity).nextStartedActivity
         assertEquals(Intent.ACTION_VIEW, i.action); assertTrue(i.dataString!!.startsWith("https://wa.me/5551999990000?text=")); assertTrue("Ipiranga" in i.dataString!!)
+        assertTrue(mensagemParaEquipe(banco.ordens().first { it.numero == "4521" }).startsWith("*DESPACHO DE OCORRÊNCIA*\n\n*Prioridade:* Alta\n\n*Tipo de ocorrência:* Vistoria técnica\n\n*Protocolo CAD:* 4521"))
         tela.onNodeWithText("Não enviei").performClick(); tela.waitForIdle()
         assertEquals(Situacao.NOVA, banco.ordens().first { it.numero == "4521" }.situacao)
         tela.onNodeWithText("Equipe 1").performScrollTo().performClick()
@@ -90,13 +92,17 @@ class AppTest {
         assertEquals(Situacao.CONCLUIDA, o.situacao); assertEquals("Equipe 1", o.equipe); assertEquals(3, banco.eventos(o.id).size)
         tela.onNodeWithContentDescription("Voltar").performClick()
         tela.onNodeWithText("A conferir (1)").performClick(); esperar("Endereço fora de Porto Alegre"); foto("4-conferir")
+        tela.onNodeWithText("Canoas", substring = true).performClick(); esperar("Conferir e cadastrar como OS"); tela.onNodeWithText("Conferir e cadastrar como OS").performScrollTo().performClick(); esperar("Salvar OS")
+        tela.onNodeWithText("Salvar OS").performScrollTo().performClick(); esperar("O endereço é em Porto Alegre?")
+        tela.onAllNodesWithText("Voltar").onLast().performClick()
+        assertEquals(1, banco.ordens().count { it.situacao == Situacao.CONFERIR })
     }
 
     @Test fun cadastroManual() {
         tela.onNodeWithContentDescription("Nova OS").performClick()
         tela.onNodeWithText("Salvar OS").performScrollTo().performClick()
         tela.onNodeWithText("Informe o endereço").assertExists()
-        tela.onNodeWithText("Endereço *").performScrollTo().performTextInput("Rua Vicente da Fontoura, 20"); foto("5-nova")
+        tela.onNodeWithText("Endereço em Porto Alegre *").performScrollTo().performTextInput("Rua Vicente da Fontoura, 20"); foto("5-nova")
         tela.onNodeWithText("Salvar OS").performScrollTo().performClick()
         esperar("Despachar para")
         assertEquals(Situacao.NOVA, banco.ordens().single().situacao)
@@ -110,6 +116,23 @@ class AppTest {
         tela.runOnUiThread { MainActivity::class.java.getDeclaredMethod("onNewIntent", Intent::class.java).apply { isAccessible = true }.invoke(tela.activity, i) }
         esperar("Salvar OS")
         tela.onNodeWithText("Av. Ipiranga, 1200 - Azenha").assertExists()
+    }
+
+    /** Quem instalou a 1.0 não perde as ordens ao atualizar. */
+    @Test fun atualizaBancoDaVersao1() {
+        Banco.fecharParaTeste()
+        ctx.deleteDatabase("despacho.db"); ctx.getDatabasePath("despacho.db").parentFile!!.mkdirs()
+        val textos = "numero cliente telefone endereco bairro cidade servico alerta equipe mensagem remetente".split(' ')
+        android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(ctx.getDatabasePath("despacho.db"), null).use { db ->
+            db.execSQL("CREATE TABLE ordem(id INTEGER PRIMARY KEY AUTOINCREMENT, situacao TEXT NOT NULL, criada_em INTEGER NOT NULL, despachada_em INTEGER NOT NULL, encerrada_em INTEGER NOT NULL, " + textos.joinToString { "$it TEXT NOT NULL" } + ")")
+            db.execSQL("CREATE TABLE evento(ordem INTEGER NOT NULL REFERENCES ordem(id) ON DELETE CASCADE, quando INTEGER NOT NULL, texto TEXT NOT NULL)")
+            db.execSQL("CREATE TABLE lida(chave TEXT PRIMARY KEY, quando INTEGER NOT NULL)")
+            db.execSQL("INSERT INTO ordem VALUES(7,'NOVA',1,0,0," + textos.joinToString { "'$it'" } + ")")
+            db.version = 1
+        }
+        val o = banco.ordens().single()
+        assertEquals("endereco", o.endereco); assertEquals("", o.prioridade)
+        banco.salvar(o.copy(prioridade = "Alta"), "x"); assertEquals("Alta", banco.ordem(7)!!.prioridade)
     }
 
     @Test fun copiaDeSeguranca() {

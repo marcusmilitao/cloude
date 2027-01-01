@@ -15,6 +15,10 @@ data class Lido(
     val bairro: String = "",
     val cidade: String = PORTO_ALEGRE,
     val servico: String = "",
+    val prioridade: String = "",
+    val tipo: String = "",
+    val protocolo156: String = "",
+    val data: String = "",
     /** Motivo para alguém conferir antes de despachar; vazio quando está tudo certo. */
     val alerta: String = "",
 ) {
@@ -25,10 +29,10 @@ const val PORTO_ALEGRE = "Porto Alegre"
 
 /** Transforma o texto livre de uma mensagem do grupo nos campos de uma OS. */
 object Leitor {
-    private enum class Campo { NUMERO, CLIENTE, TELEFONE, CONTATO, ENDERECO, COMPLEMENTO, BAIRRO, CIDADE, CEP, SERVICO }
+    private enum class Campo { NUMERO, CLIENTE, TELEFONE, CONTATO, ENDERECO, COMPLEMENTO, BAIRRO, CIDADE, CEP, SERVICO, PRIORIDADE, TIPO, TURBINA, DATA }
 
     private val rotulos = mapOf(
-        Campo.NUMERO to "numero da os|n[ºo°.]* da os|n[ºo°.]* os|ordem de servico|os n[ºo°.]*|o\\.s\\.?|os|protocolo|chamado",
+        Campo.NUMERO to "protocolo cad|numero da os|n[ºo°.]* da os|n[ºo°.]* os|ordem de servico|os n[ºo°.]*|o\\.s\\.?|os|protocolo|chamado",
         Campo.CLIENTE to "nome do cliente|cliente|nome|solicitante|morador[a]?",
         Campo.TELEFONE to "telefone|tel\\.?|fone|celular|cel\\.?|whatsapp|whats|zap",
         Campo.CONTATO to "contato",
@@ -37,10 +41,14 @@ object Leitor {
         Campo.BAIRRO to "bairro",
         Campo.CIDADE to "cidade|municipio",
         Campo.CEP to "cep",
-        Campo.SERVICO to "tipo de servico|servico|descricao|problema|defeito|demanda|motivo|solicitacao|tipo|observacoes|observacao|obs\\.?",
+        Campo.SERVICO to "servico|descricao|problema|defeito|demanda|motivo|solicitacao|observacoes|observacao|obs\\.?",
+        Campo.PRIORIDADE to "prioridade",
+        Campo.TIPO to "tipo de ocorrencia|tipo de servico|tipo",
+        Campo.TURBINA to "protocolo turbina 156|protocolo turbina|turbina 156|protocolo 156",
+        Campo.DATA to "data",
     )
     private val rotulo = Regex(
-        "(?<![\\p{L}\\d])(?:" + rotulos.entries.joinToString("|") { "(${it.value})" } + ")\\s*:"
+        "(?<![\\p{L}\\d])(?:" + rotulos.entries.joinToString("|") { "(${it.value})" } + ")\\s*:[\\s:]*"
     )
     private val numeroSolto = Regex("(?<![\\p{L}\\d])(?:ordem de servico|o\\.s\\.?|os|protocolo|chamado)\\s*(?:n[ºo°.]*|#)?\\s*[-#]?\\s*(\\d[\\d./-]*\\d|\\d)")
     private val fone = Regex("(?<!\\d)(?:\\+?55[ -]?)?(?:\\(?\\d{2}\\)?[ -]?)?(?:9[ .]?\\d{4}|[2-5]\\d{3})[ .-]?\\d{4}(?!\\d)")
@@ -54,14 +62,25 @@ object Leitor {
         val campos = mutableMapOf<Campo, MutableList<String>>()
         val soltas = mutableListOf<String>()
 
+        // Endereço e descrição podem continuar nas linhas seguintes, até o próximo rótulo.
+        var aberto: Campo? = null
         for (linha in texto.lines()) {
             val achados = rotulo.findAll(norm(linha)).toList()
-            if (achados.isEmpty()) { soltas += linha.trim(); continue }
+            if (achados.isEmpty()) {
+                val valores = campos[aberto]
+                when {
+                    linha.isBlank() -> if (aberto == Campo.ENDERECO && !valores?.last().isNullOrEmpty()) aberto = null
+                    valores != null -> valores[valores.lastIndex] = listOf(valores.last(), linha.trim()).filter { it.isNotEmpty() }.joinToString(if (aberto == Campo.SERVICO) "\n" else ", ")
+                    norm(linha).trim() !in cabecalhos -> soltas += linha.trim()
+                }
+                continue
+            }
             linha.take(achados[0].range.first).trim(' ', '-', ',', ';').let { if (it.any(Char::isLetterOrDigit)) soltas += it }
             achados.forEachIndexed { i, m ->
                 val campo = Campo.entries[m.groupValues.drop(1).indexOfFirst { it.isNotEmpty() }]
                 val fim = achados.getOrNull(i + 1)?.range?.first ?: linha.length
                 campos.getOrPut(campo) { mutableListOf() } += linha.substring(m.range.last + 1, fim).trim(' ', '-', ',', ';', '|')
+                aberto = campo.takeIf { it == Campo.ENDERECO || it == Campo.SERVICO }
             }
         }
         // "Endereço:" sozinho, com o valor na linha de baixo.
@@ -135,7 +154,24 @@ object Leitor {
             cidade != PORTO_ALEGRE -> "Endereço fora de Porto Alegre"
             else -> ""
         }
-        return Lido(numero, cliente, telefone, endereco, bairro, cidade, servico, alerta)
+        return Lido(
+            numero, cliente, telefone, endereco, bairro, cidade, servico,
+            valor(Campo.PRIORIDADE), valor(Campo.TIPO), valor(Campo.TURBINA), valor(Campo.DATA), alerta,
+        )
+    }
+
+    /** Só o comunicado no modelo do grupo vira OS; conversa, foto e áudio são ignorados. */
+    fun ehComunicado(original: String): Boolean {
+        val n = norm(original.replace(Regex("[*_~`\u200e\u200f]"), ""))
+        return cabecalhos.any { it in n } || rotulo.findAll(n).map { m -> m.groupValues.drop(1).indexOfFirst { it.isNotEmpty() } }.distinct().count() >= 3
+    }
+
+    private val cabecalhos = setOf("despacho de ocorrencias", "despacho de ocorrencia")
+
+    /** "Rua Tal 170 Santa Rosa de Lima": nome no fim, sem vírgula, depois do número da casa. */
+    private fun noFim(s: String, nomes: List<String>): String? {
+        val n = norm(s).trim(' ', '.', ',')
+        return nomes.filter { n.endsWith(" " + norm(it)) && n.dropLast(it.length).any(Char::isDigit) }.maxByOrNull { it.length }
     }
 
     private fun nomeDaCidade(s: String): String {
@@ -148,12 +184,12 @@ object Leitor {
     private fun cidadeNoTexto(s: String): String? {
         val trechos = norm(s).split(Regex("[,;()\\n·]|\\s[-–]\\s|[-/]\\s*rs(?!\\p{L})")).map { it.replace(Regex("\\d{2}\\.?\\d{3}-?\\d{3}|cep"), "").trim(' ', '.', '-', '/') }
         if (trechos.any { it == "porto alegre" || it == "poa" || it == "porto alegre rs" }) return PORTO_ALEGRE
-        return cidades.firstOrNull { c -> trechos.any { it == norm(c) || it == norm(c) + " rs" } }
+        return cidades.firstOrNull { c -> trechos.any { it == norm(c) || it == norm(c) + " rs" } } ?: trechos.firstNotNullOfOrNull { noFim(it, cidades) }
     }
 
     private fun bairroNoTexto(s: String): String? {
         val trechos = norm(s).split(Regex("[,;()\\n·/]|\\s*[-–]\\s+")).map { it.trim(' ', '.').removePrefix("bairro ").trim() }
-        return bairros.firstOrNull { b -> trechos.any { it == norm(b) } }
+        return bairros.firstOrNull { b -> trechos.any { it == norm(b) } } ?: trechos.firstNotNullOfOrNull { noFim(it.removeSuffix(" porto alegre"), bairros) }
     }
 
     private val cidades = listOf(
@@ -184,4 +220,4 @@ fun mesmoGrupo(titulo: String, grupo: String): Boolean {
 }
 
 fun limparTitulo(t: String) = t.replace(Regex(" \\(\\d+ (?:novas? )?(?:mensage|message|new )[^)]*\\)"), "").trim()
-private fun espacos(s: String) = s.replace(Regex("[\u200e\u200f]"), "").replace(Regex("\\s+"), " ").trim()
+private fun espacos(s: String) = s.replace(Regex("[\u200e\u200f]"), "").replace(Regex("[–—]"), "-").replace(Regex("\\s+"), " ").trim()

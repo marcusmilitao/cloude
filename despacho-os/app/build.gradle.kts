@@ -13,8 +13,10 @@ android {
         applicationId = "br.com.despachoos"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
+        // O nome do grupo também fica fora do repositório; vazio, a pessoa escreve em Ajustes.
+        buildConfigField("String", "GRUPO", "\"${System.getenv("DESPACHO_GRUPO").orEmpty()}\"")
     }
     // A chave de assinatura fica fora do repositório (que é público).
     val chave = System.getenv("DESPACHO_KEYSTORE")
@@ -34,7 +36,7 @@ android {
             signingConfig = signingConfigs.findByName("release")
         }
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all { it.maxParallelForks = 2 }

@@ -10,7 +10,7 @@ import androidx.core.app.NotificationCompat
 
 private val MENSAGEIROS = setOf("com.whatsapp", "com.whatsapp.w4b")
 
-/** Lê as notificações do WhatsApp e cadastra somente as mensagens do grupo escolhido. */
+/** Lê as notificações do WhatsApp e cadastra somente os comunicados do grupo escolhido. */
 class GroupListener : NotificationListenerService() {
     override fun onListenerConnected() {
         runCatching { activeNotifications }.getOrNull()?.forEach(::onNotificationPosted)
@@ -51,7 +51,7 @@ class GroupListener : NotificationListenerService() {
 
         private fun receber(banco: Banco, grupo: String, quem: String, texto: String?, quando: Long) {
             if (texto.isNullOrBlank()) return
-            if (norm(texto).let { "mensagem foi apagada" in it || "mensagem apagada" in it || "message was deleted" in it }) return
+            if (!Leitor.ehComunicado(texto)) return
             banco.receber(grupo, quem, texto, quando)
         }
 

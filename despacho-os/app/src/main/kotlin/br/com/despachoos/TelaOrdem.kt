@@ -15,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -60,14 +61,18 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit) {
     TelaBase(o.titulo, voltar, { IconButton(editar) { Icon(Icons.Default.Edit, "Editar") } }) {
         Text(o.situacao.nome + if (o.equipe.isNotBlank()) " · ${o.equipe}" else "", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         if (o.situacao == Situacao.CONFERIR) Aviso(Icons.Default.Warning, o.alerta.ifBlank { "Confira os dados antes de despachar." })
+        Campo("Prioridade", o.prioridade, if (o.ordemDePrioridade < 2) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+        Campo("Tipo de ocorrência", o.tipo)
         if (o.endereco.isNotBlank()) {
             SelectionContainer { Text(o.enderecoCompleto, style = MaterialTheme.typography.headlineSmall) }
             FilledTonalButton({ context.abrirMapa(o) }) { Icon(Icons.Default.Map, null); Spacer(Modifier.width(8.dp)); Text("Ver no mapa") }
         }
-        Campo("Cliente", o.cliente)
+        Campo("Nome", o.cliente)
         Campo("Telefone", o.telefone)
         if (o.telefone.any { it.isDigit() }) FilledTonalButton({ context.ligar(o.telefone) }) { Icon(Icons.Default.Call, null); Spacer(Modifier.width(8.dp)); Text("Ligar") }
-        Campo("Serviço", o.servico)
+        Campo("Descrição", o.servico)
+        Campo("Data", o.data)
+        Campo("Protocolo Turbina 156", o.protocolo156)
 
         when (o.situacao) {
             Situacao.CONFERIR -> {
@@ -122,56 +127,72 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit) {
 }
 
 @Composable
-private fun Campo(nome: String, valor: String) {
+private fun Campo(nome: String, valor: String, cor: Color = MaterialTheme.colorScheme.onSurface) {
     if (valor.isNotBlank()) Column {
         Text(nome, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SelectionContainer { Text(valor, style = MaterialTheme.typography.bodyLarge) }
+        SelectionContainer { Text(valor, style = MaterialTheme.typography.bodyLarge, color = cor) }
     }
 }
+
+/** Campos do formulário, na ordem do modelo. */
+private fun Ordem.emCampos() = listOf(prioridade, data, tipo, numero, protocolo156, cliente, telefone, endereco, bairro, servico, mensagem)
 
 @Composable
 fun TelaEditar(id: Long, rascunho: String, voltar: () -> Unit, salvo: (Long) -> Unit) {
     val context = LocalContext.current
     val banco = Banco.de(context)
     val base = remember { if (id != 0L) banco.ordem(id) ?: Ordem() else Ordem(mensagem = rascunho).let { if (rascunho.isBlank()) it else it.com(Leitor.ler(rascunho)) } }
-    // Ordem dos campos: número, cliente, telefone, endereço, bairro, cidade, serviço, mensagem original.
-    var c by rememberSaveable { mutableStateOf(listOf(base.numero, base.cliente, base.telefone, base.endereco, base.bairro, base.cidade, base.servico, base.mensagem)) }
+    var c by rememberSaveable { mutableStateOf(base.emCampos()) }
+    var cidade by rememberSaveable { mutableStateOf(base.cidade) }
     var erro by rememberSaveable { mutableStateOf("") }
     var repetida by rememberSaveable { mutableStateOf(false) }
+    var fora by rememberSaveable { mutableStateOf(false) }
+    val conferindo = base.situacao == Situacao.CONFERIR && id != 0L
+    val cidadeAtual = if (cidade != PORTO_ALEGRE) cidade else Leitor.ler("End: ${c[7]}").cidade
     val salvar = {
         val t = c.map { it.trim() }
-        val situacao = if (base.situacao == Situacao.CONFERIR) Situacao.NOVA else base.situacao
-        val o = base.copy(situacao = situacao, numero = t[0], cliente = t[1], telefone = t[2], endereco = t[3], bairro = t[4], cidade = t[5].ifEmpty { PORTO_ALEGRE }, servico = t[6], mensagem = t[7], alerta = "")
-        salvo(banco.salvar(o, if (id == 0L) "Cadastrada manualmente" else if (base.situacao == Situacao.CONFERIR) "Conferida e cadastrada" else "Dados editados"))
+        val o = base.copy(
+            situacao = if (base.situacao == Situacao.CONFERIR) Situacao.NOVA else base.situacao, prioridade = t[0], data = t[1], tipo = t[2], numero = t[3], protocolo156 = t[4],
+            cliente = t[5], telefone = t[6], endereco = t[7], bairro = t[8], servico = t[9], mensagem = t[10], cidade = PORTO_ALEGRE, alerta = "",
+        )
+        salvo(banco.salvar(o, if (id == 0L) "Cadastrada manualmente" else if (conferindo) "Conferida e cadastrada" else "Dados editados"))
     }
+    val conferirRepetida = { if (banco.repetida(c[3], c[4], id) != null) repetida = true else salvar() }
 
-    TelaBase(if (id == 0L) "Nova OS" else if (base.situacao == Situacao.CONFERIR) "Conferir dados" else "Editar OS", voltar) {
+    TelaBase(if (id == 0L) "Nova OS" else if (conferindo) "Conferir dados" else "Editar OS", voltar) {
         if (id == 0L) OutlinedButton({
             val texto = context.getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
             if (texto.isBlank()) erro = "Copie a mensagem no WhatsApp primeiro" else {
-                val l = Leitor.ler(texto)
-                c = listOf(l.numero, l.cliente, l.telefone, l.endereco, l.bairro, l.cidade, l.servico, texto); erro = ""
+                val lida = Ordem(mensagem = texto).com(Leitor.ler(texto))
+                c = lida.emCampos(); cidade = lida.cidade; erro = ""
             }
         }, Modifier.fillMaxWidth()) { Icon(Icons.Default.ContentPaste, null); Spacer(Modifier.width(8.dp)); Text("Colar mensagem do WhatsApp") }
-        if (c[7].isNotBlank()) Surface(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, MaterialTheme.colorScheme.surfaceVariant) { Text(c[7], Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium) }
+        if (cidadeAtual != PORTO_ALEGRE) Aviso(Icons.Default.Warning, "O endereço parece ser de outra cidade: $cidadeAtual")
 
         @Composable
         fun campo(i: Int, nome: String, teclado: KeyboardType = KeyboardType.Text, linhas: Int = 1) = OutlinedTextField(
             c[i], { v -> c = c.toMutableList().also { it[i] = v }; erro = "" }, Modifier.fillMaxWidth(), label = { Text(nome) },
             keyboardOptions = KeyboardOptions(keyboardType = teclado), minLines = linhas,
         )
-        campo(3, "Endereço *")
-        campo(4, "Bairro")
-        campo(5, "Cidade")
-        if (c[5].isNotBlank() && norm(c[5]).trim() != "porto alegre") Aviso(Icons.Default.Warning, "Endereço fora de Porto Alegre")
-        campo(0, "Número da OS")
-        campo(1, "Cliente")
-        campo(2, "Telefone", KeyboardType.Phone)
-        campo(6, "Serviço", linhas = 3)
+        campo(7, "Endereço em Porto Alegre *")
+        campo(8, "Bairro")
+        campo(0, "Prioridade")
+        campo(2, "Tipo de ocorrência")
+        campo(9, "Descrição", linhas = 3)
+        campo(5, "Nome")
+        campo(6, "Telefone", KeyboardType.Phone)
+        campo(3, "Protocolo CAD")
+        campo(4, "Protocolo Turbina 156")
+        campo(1, "Data")
         if (erro.isNotEmpty()) Text(erro, color = MaterialTheme.colorScheme.error)
         Button({
-            if (c[3].isBlank()) erro = "Informe o endereço" else if (banco.repetida(c[0], id) != null) repetida = true else salvar()
+            if (c[7].isBlank()) erro = "Informe o endereço" else if (cidadeAtual != PORTO_ALEGRE) fora = true else conferirRepetida()
         }, Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Salvar OS") }
+        if (c[10].isNotBlank()) {
+            Secao("Mensagem original")
+            Surface(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, MaterialTheme.colorScheme.surfaceVariant) { Text(c[10], Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium) }
+        }
     }
-    if (repetida) Confirmar("Número repetido", "Já existe uma OS com o número ${c[0].trim()}. Salvar mesmo assim?", "Salvar", "Voltar", { repetida = false }) { repetida = false; salvar() }
+    if (fora) Confirmar("O endereço é em Porto Alegre?", "A mensagem indica $cidadeAtual, e o atendimento é só em Porto Alegre.", "É em Porto Alegre", "Voltar", { fora = false }) { fora = false; conferirRepetida() }
+    if (repetida) Confirmar("Protocolo repetido", "Já existe uma OS com este protocolo. Salvar mesmo assim?", "Salvar", "Voltar", { repetida = false }) { repetida = false; salvar() }
 }

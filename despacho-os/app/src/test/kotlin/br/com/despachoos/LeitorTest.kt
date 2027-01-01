@@ -11,6 +11,29 @@ class LeitorTest {
         assertEquals("Troca de medidor", l.servico); assertEquals("", l.alerta)
     }
 
+    /** Mesmo formato do comunicado real, com dados fictícios. */
+    private val modelo = "*DESPACHO DE OCORRÊNCIA* \n\n*Prioridade:* Alta\n\n*Data:* 31/12/2026\n\n*Tipo de ocorrência:* Vistoria técnica\n\n" +
+        "*Protocolo CAD:* ABC20261231175320-147-OC\n\n*Protocolo Turbina 156:* \n\n*Nome:* : Fulano da Silva\n\n*Tel:* 199\n\n" +
+        "*End:* : Rua Exemplo chaves 170 Santa Rosa de Lima\n\n*Descrição:* Telhas soltas com perigo de cair\n\nRua sem saída"
+
+    @Test fun comunicado() {
+        val l = Leitor.ler(modelo.substringBefore("\n\nRua sem"))
+        assertEquals(
+            Lido("ABC20261231175320-147-OC", "Fulano da Silva", "199", "Rua Exemplo chaves 170 Santa Rosa de Lima", "Santa Rosa de Lima", PORTO_ALEGRE,
+                "Telhas soltas com perigo de cair", "Alta", "Vistoria técnica", "", "31/12/2026", ""), l)
+        assertTrue(Leitor.ehComunicado(modelo))
+        for (t in listOf("ok", "📷 Foto", "Equipe na Rua A, 10", "Mensagem apagada", "Nome: Ana")) assertFalse(t, Leitor.ehComunicado(t))
+    }
+
+    @Test fun variacoesDoComunicado() {
+        assertEquals("998877", Leitor.ler(modelo.replace("156:* ", "156:* 998877")).protocolo156)
+        val fora = Leitor.ler(modelo.replace("Santa Rosa de Lima", "Canoas"))
+        assertEquals("Canoas", fora.cidade); assertEquals("Endereço fora de Porto Alegre", fora.alerta)
+        assertNotEquals("", Leitor.ler(modelo.replace("Rua Exemplo chaves 170 Santa Rosa de Lima", "")).alerta)
+        assertEquals("linha um\n\nRua B sem luz".replace("\n\n", "\n"), Leitor.ler("End: Rua A 1\nDescrição: linha um\n\nRua B sem luz").servico)
+        assertEquals("", Leitor.ler("End: Rua Santana 170").bairro)
+    }
+
     @Test fun mensagemLivre() {
         val l = Leitor.ler("Bom dia pessoal\nOS 889 - vazamento na Rua dos Andradas 1001, Centro Histórico\nfalar com João 51 98888-7777")
         assertEquals("889", l.numero); assertEquals("Rua dos Andradas 1001, Centro Histórico", l.endereco)
@@ -52,7 +75,7 @@ class LeitorTest {
     @Test fun tituloDoGrupo() {
         for (t in listOf("OS Entrada", "os entrada", "OS Entrada (3 mensagens)", "OS Entrada (2 mensagens): Ana", "OS Entrada: Ana", "Ana @ OS Entrada")) assertTrue(t, mesmoGrupo(t, "OS Entrada"))
         for (t in listOf("OS Entrada Norte", "Ana", "OS", "OS Entrada (antigo)")) assertFalse(t, mesmoGrupo(t, "OS Entrada"))
-        assertFalse(mesmoGrupo("", "")); assertEquals("OS Entrada", limparTitulo("OS Entrada (3 mensagens)"))
+        assertTrue(mesmoGrupo("DESPACHO DE OCORRÊNCIAS – X (2 mensagens): Ana", "Despacho de Ocorrencias - X")); assertFalse(mesmoGrupo("", "")); assertEquals("OS Entrada", limparTitulo("OS Entrada (3 mensagens)"))
     }
 
     @Test fun telefoneParaWhats() {

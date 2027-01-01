@@ -37,24 +37,31 @@ data class Ordem(
     val criadaEm: Long = System.currentTimeMillis(),
     val despachadaEm: Long = 0,
     val encerradaEm: Long = 0,
+    val prioridade: String = "",
+    val tipo: String = "",
+    val protocolo156: String = "",
+    val data: String = "",
 ) {
-    val titulo get() = if (numero.isNotBlank()) "OS $numero" else "OS sem nº · #$id"
+    val titulo get() = if (numero.isNotBlank()) numero else if (protocolo156.isNotBlank()) "156: $protocolo156" else "OS sem nº · #$id"
     val enderecoCompleto get() = listOf(endereco, bairro.takeIf { it.isNotBlank() && norm(it) !in norm(endereco) }, cidade.takeIf { norm(it) !in norm(endereco) })
         .filterNotNull().filter { it.isNotBlank() }.joinToString(", ")
 
+    val ordemDePrioridade get() = when (norm(prioridade).trim()) { "urgente", "emergencia", "altissima", "muito alta" -> 0; "alta" -> 1; "baixa" -> 3; else -> 2 }
+
     fun com(l: Lido) = copy(
         numero = l.numero, cliente = l.cliente, telefone = l.telefone, endereco = l.endereco, bairro = l.bairro, cidade = l.cidade,
-        servico = l.servico, alerta = l.alerta, situacao = if (l.alerta.isEmpty()) Situacao.NOVA else Situacao.CONFERIR,
+        servico = l.servico, prioridade = l.prioridade, tipo = l.tipo, protocolo156 = l.protocolo156, data = l.data, alerta = l.alerta, situacao = if (l.alerta.isEmpty()) Situacao.NOVA else Situacao.CONFERIR,
     )
 }
 
 data class Evento(val quando: Long, val texto: String)
 data class Equipe(val nome: String, val telefone: String = "")
 
-private val COLUNAS = listOf("numero", "cliente", "telefone", "endereco", "bairro", "cidade", "servico", "alerta", "equipe", "mensagem", "remetente")
+private val NOVAS_V2 = listOf("prioridade", "tipo", "protocolo156", "data")
+private val COLUNAS = listOf("numero", "cliente", "telefone", "endereco", "bairro", "cidade", "servico", "alerta", "equipe", "mensagem", "remetente") + NOVAS_V2
 
 /** Banco local com as ordens, o histórico e as mensagens já lidas. */
-class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "despacho.db", null, 1) {
+class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "despacho.db", null, 2) {
     /** Muda a cada gravação; as telas observam para recarregar. */
     val versao = MutableStateFlow(0)
 
@@ -69,11 +76,13 @@ class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "d
         db.execSQL("CREATE TABLE lida(chave TEXT PRIMARY KEY, quando INTEGER NOT NULL)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, antiga: Int, nova: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, antiga: Int, nova: Int) {
+        if (antiga < 2) for (c in NOVAS_V2) db.execSQL("ALTER TABLE ordem ADD COLUMN $c TEXT NOT NULL DEFAULT ''")
+    }
 
     private fun valores(o: Ordem) = ContentValues().apply {
         put("situacao", o.situacao.name); put("criada_em", o.criadaEm); put("despachada_em", o.despachadaEm); put("encerrada_em", o.encerradaEm)
-        listOf(o.numero, o.cliente, o.telefone, o.endereco, o.bairro, o.cidade, o.servico, o.alerta, o.equipe, o.mensagem, o.remetente)
+        listOf(o.numero, o.cliente, o.telefone, o.endereco, o.bairro, o.cidade, o.servico, o.alerta, o.equipe, o.mensagem, o.remetente, o.prioridade, o.tipo, o.protocolo156, o.data)
             .forEachIndexed { i, v -> put(COLUNAS[i], v) }
     }
 
@@ -83,6 +92,7 @@ class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "d
         return Ordem(
             l("id"), Situacao.valueOf(t("situacao")), t("numero"), t("cliente"), t("telefone"), t("endereco"), t("bairro"), t("cidade"),
             t("servico"), t("alerta"), t("equipe"), t("mensagem"), t("remetente"), l("criada_em"), l("despachada_em"), l("encerrada_em"),
+            t("prioridade"), t("tipo"), t("protocolo156"), t("data"),
         )
     }
 
@@ -115,16 +125,16 @@ class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "d
 
     fun excluir(id: Long) = gravar { it.delete("ordem", "id=?", arrayOf("$id")) }
 
-    /** Outra ordem ainda válida com o mesmo número. */
-    fun repetida(numero: String, menos: Long = 0): Ordem? = if (numero.isBlank()) null else
-        readableDatabase.rawQuery("SELECT * FROM ordem WHERE numero=? AND id<>? AND situacao<>'CANCELADA' LIMIT 1", arrayOf(numero.trim(), "$menos"))
+    /** Outra ordem ainda válida com o mesmo protocolo. */
+    fun repetida(numero: String, protocolo156: String, menos: Long = 0): Ordem? =
+        readableDatabase.rawQuery("SELECT * FROM ordem WHERE ((numero<>'' AND numero=?) OR (protocolo156<>'' AND protocolo156=?)) AND id<>? AND situacao<>'CANCELADA' LIMIT 1", arrayOf(numero.trim(), protocolo156.trim(), "$menos"))
             .use { if (it.moveToFirst()) ler(it) else null }
 
     /** Cadastra uma mensagem do grupo. O WhatsApp reenvia as anteriores a cada aviso, então cada uma só entra uma vez. */
     fun receber(grupo: String, remetente: String, texto: String, quando: Long): Long? {
         val chave = MessageDigest.getInstance("SHA-256").digest("${norm(grupo)}|$quando|$texto".toByteArray()).joinToString("") { "%02x".format(it) }
         var o = Ordem(mensagem = texto, remetente = remetente, criadaEm = quando).com(Leitor.ler(texto))
-        repetida(o.numero)?.let { o = o.copy(situacao = Situacao.CONFERIR, alerta = "Já existe uma OS com o número ${o.numero}") }
+        repetida(o.numero, o.protocolo156)?.let { o = o.copy(situacao = Situacao.CONFERIR, alerta = "Já existe uma OS com este protocolo") }
         val db = writableDatabase
         val nova = db.insertWithOnConflict("lida", null, ContentValues().apply { put("chave", chave); put("quando", quando) }, SQLiteDatabase.CONFLICT_IGNORE) != -1L
         return if (nova) salvar(o, "Recebida do grupo") else null
@@ -146,7 +156,7 @@ class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "d
             val cv = ContentValues().apply {
                 put("situacao", Situacao.valueOf(j.getString("situacao")).name)
                 for (k in listOf("criada_em", "despachada_em", "encerrada_em")) put(k, j.getLong(k))
-                for (k in COLUNAS) put(k, j.getString(k))
+                for (k in COLUNAS) put(k, if (k in NOVAS_V2) j.optString(k) else j.getString(k))
             }
             val id = db.insertOrThrow("ordem", null, cv)
             val ev = j.getJSONArray("eventos")
@@ -166,7 +176,7 @@ class Ajustes(context: Context) {
     private val p = context.applicationContext.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
 
     var grupo: String
-        get() = p.getString("grupo", "")!!
+        get() = p.getString("grupo", BuildConfig.GRUPO)!!
         set(v) = p.edit { putString("grupo", v.trim()) }
 
     var equipes: List<Equipe>

@@ -3,8 +3,8 @@
 App Android que lê as demandas de um grupo do WhatsApp, cadastra cada uma como ordem de serviço e despacha para as equipes de campo em Porto Alegre.
 
 - **Entrada**: leitura das notificações do grupo configurado (`GroupListener.kt`), colar, compartilhar ou digitar
-- **Interpretação**: número, cliente, telefone, endereço, bairro e serviço (`Leitor.kt`)
-- **A conferir**: mensagens sem endereço claro, de fora de Porto Alegre ou com número repetido nunca são descartadas sozinhas
+- **Interpretação**: lê o modelo "DESPACHO DE OCORRÊNCIA" (prioridade, data, tipo, protocolos, nome, telefone, endereço, descrição) em `Leitor.kt`; o resto da conversa é ignorado
+- **A conferir**: comunicados sem endereço claro, de fora de Porto Alegre ou com protocolo repetido nunca são descartadas sozinhas
 - **Despacho**: abre o WhatsApp com a OS escrita; quem envia é a pessoa
 - **Dados**: SQLite no próprio celular, sem servidor e sem permissão de internet
 
@@ -17,6 +17,6 @@ O WhatsApp não oferece leitura de grupos para apps, por isso a leitura depende 
 Com JDK 17+ e o Android SDK 35, dentro desta pasta:
 
     ./gradlew :app:testDebugUnitTest
-    DESPACHO_KEYSTORE=/caminho/despacho.jks DESPACHO_SENHA=... ./gradlew :app:assembleRelease
+    DESPACHO_KEYSTORE=/caminho/despacho.jks DESPACHO_SENHA=... DESPACHO_GRUPO="Nome do grupo" ./gradlew :app:assembleRelease
 
-A chave não fica no repositório. Use sempre a mesma: com outra, o Android recusa a atualização por cima.
+`DESPACHO_GRUPO` é opcional e já deixa o grupo preenchido. A chave não fica no repositório. Use sempre a mesma: com outra, o Android recusa a atualização por cima.

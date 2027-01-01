@@ -38,7 +38,7 @@ fun TelaInicio(abrir: (Long) -> Unit, nova: () -> Unit, ajustes: () -> Unit) {
             if (!pronto) Aviso(Icons.Default.NotificationsOff, "A leitura do grupo está desligada. Toque para configurar.", Modifier.padding(horizontal = 16.dp).clickable(onClick = ajustes))
             OutlinedTextField(
                 busca, { busca = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), singleLine = true,
-                placeholder = { Text("Buscar número, rua, bairro, equipe") }, leadingIcon = { Icon(Icons.Default.Search, null) },
+                placeholder = { Text("Buscar protocolo, rua, bairro, equipe") }, leadingIcon = { Icon(Icons.Default.Search, null) },
                 trailingIcon = { if (busca.isNotEmpty()) IconButton({ busca = "" }) { Icon(Icons.Default.Close, "Limpar busca") } },
             )
             val todas = ordens ?: return@Column
@@ -49,15 +49,15 @@ fun TelaInicio(abrir: (Long) -> Unit, nova: () -> Unit, ajustes: () -> Unit) {
                 }
             }
             val termos = norm(busca).split(' ').filter { it.isNotBlank() }
-            val lista = if (termos.isEmpty()) todas.filter { it.situacao == aba } else todas.filter { o ->
-                val tudo = norm("${o.numero} ${o.cliente} ${o.telefone} ${o.enderecoCompleto} ${o.servico} ${o.equipe}")
+            val lista = if (termos.isEmpty()) todas.filter { it.situacao == aba }.let { l -> if (aba == Situacao.NOVA) l.sortedBy { it.ordemDePrioridade } else l } else todas.filter { o ->
+                val tudo = norm("${o.numero} ${o.cliente} ${o.telefone} ${o.enderecoCompleto} ${o.servico} ${o.equipe} ${o.tipo} ${o.protocolo156} ${o.prioridade}")
                 termos.all { it in tudo }
             }
             if (lista.isEmpty()) Text(
                 when {
                     termos.isNotEmpty() -> "Nada encontrado para \"$busca\"."
                     aba == Situacao.NOVA -> "Nenhuma OS esperando despacho."
-                    aba == Situacao.CONFERIR -> "Nada para conferir. Mensagens sem endereço claro ou de fora de Porto Alegre aparecem aqui."
+                    aba == Situacao.CONFERIR -> "Nada para conferir. Comunicados sem endereço claro, repetidos ou de fora de Porto Alegre aparecem aqui."
                     else -> "Nenhuma OS aqui."
                 },
                 Modifier.fillMaxWidth().padding(40.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -81,6 +81,8 @@ private fun CartaoOrdem(o: Ordem, mostrarSituacao: Boolean, abrir: () -> Unit) =
             if (o.endereco.isNotBlank()) o.enderecoCompleto else o.mensagem.ifBlank { "Sem endereço" },
             style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis,
         )
+        val resumo = listOf(o.tipo, o.prioridade.takeIf { it.isNotBlank() }?.let { "Prioridade $it" }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
+        if (resumo.isNotEmpty()) Text(resumo, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = if (o.ordemDePrioridade < 2) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
         if (o.servico.isNotBlank() && o.endereco.isNotBlank())
             Text(o.servico, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (o.equipe.isNotBlank() || mostrarSituacao)
