@@ -91,7 +91,7 @@ class AppTest {
         val o = banco.ordens().first { it.numero == "4521" }
         assertEquals(Situacao.CONCLUIDA, o.situacao); assertEquals("Equipe 1", o.equipe); assertEquals(3, banco.eventos(o.id).size)
         tela.onNodeWithContentDescription("Voltar").performClick()
-        tela.onNodeWithText("A conferir (1)").performClick(); esperar("Endereço fora de Porto Alegre"); foto("4-conferir")
+        esperar("A conferir (1)"); tela.onNodeWithText("A conferir (1)").performClick(); esperar("Endereço fora de Porto Alegre"); foto("4-conferir")
         tela.onNodeWithText("Canoas", substring = true).performClick(); esperar("Conferir e cadastrar como OS"); tela.onNodeWithText("Conferir e cadastrar como OS").performScrollTo().performClick(); esperar("Salvar OS")
         tela.onNodeWithText("Salvar OS").performScrollTo().performClick(); esperar("O endereço é em Porto Alegre?")
         tela.onAllNodesWithText("Voltar").onLast().performClick()

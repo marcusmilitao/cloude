@@ -71,7 +71,7 @@ class GroupListener : NotificationListenerService() {
 
         /** Alguns aparelhos derrubam o serviço; abrir o app pede ao Android para religar. */
         fun religar(context: Context) {
-            if (permitido(context)) runCatching { requestRebind(ComponentName(context, GroupListener::class.java)) }
+            if (BuildConfig.LEITURA && permitido(context)) runCatching { requestRebind(ComponentName(context, GroupListener::class.java)) }
         }
     }
 }

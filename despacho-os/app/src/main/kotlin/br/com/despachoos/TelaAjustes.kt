@@ -49,8 +49,9 @@ fun TelaAjustes(voltar: () -> Unit, abrir: (String) -> Unit) {
     }
 
     TelaBase("Ajustes", voltar) {
-        Secao("1. Permitir a leitura")
-        if (permitido) Row(verticalAlignment = Alignment.CenterVertically) {
+        if (!BuildConfig.LEITURA) Aviso(Icons.Default.Info, "Esta versão não lê o grupo sozinha. Copie a mensagem no WhatsApp e use Nova OS, ou recupere por período com a conversa exportada.")
+        if (BuildConfig.LEITURA) Secao("1. Permitir a leitura")
+        if (!BuildConfig.LEITURA) Unit else if (permitido) Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.CheckCircle, null, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(8.dp)); Text("Acesso às notificações liberado")
         } else {
             Text("O app lê as mensagens do grupo pelas notificações do WhatsApp neste celular. Ligue \"Leitura do grupo de OS\" na tela que vai abrir.")
@@ -61,18 +62,18 @@ fun TelaAjustes(voltar: () -> Unit, abrir: (String) -> Unit) {
             }
         }
 
-        Secao("2. Grupo de entrada")
+        Secao(if (BuildConfig.LEITURA) "2. Grupo de entrada" else "Grupo de entrada")
         OutlinedTextField(
             grupo, { grupo = it; ajustes.grupo = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nome do grupo no WhatsApp") },
-            supportingText = { Text(if (grupo.isBlank()) "Escreva o nome igual ao do WhatsApp." else if (ajustes.ultimaLeitura > 0) "Última mensagem lida em ${dataHora(ajustes.ultimaLeitura)}" else "Nenhuma mensagem lida ainda.") },
+            supportingText = { Text(if (grupo.isBlank()) "Escreva o nome igual ao do WhatsApp." else if (!BuildConfig.LEITURA) "Usado na simulação e na recuperação." else if (ajustes.ultimaLeitura > 0) "Última mensagem lida em ${dataHora(ajustes.ultimaLeitura)}" else "Nenhuma mensagem lida ainda.") },
         )
         if (grupo.isBlank() && vistos.isNotEmpty()) {
             Text("Ou escolha um grupo que mandou mensagem há pouco:")
             for (v in vistos) OutlinedButton({ grupo = v; ajustes.grupo = v }, Modifier.fillMaxWidth()) { Text(v) }
         }
-        Text("Não silencie o grupo. Com a conversa aberta na tela, o WhatsApp não notifica e a mensagem não é lida; nesse caso, copie e use Nova OS.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (BuildConfig.LEITURA) Text("Não silencie o grupo. Com a conversa aberta na tela, o WhatsApp não notifica e a mensagem não é lida; nesse caso, copie e use Nova OS.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-        Secao("3. Equipes")
+        Secao(if (BuildConfig.LEITURA) "3. Equipes" else "Equipes")
         Text("Com telefone, a OS abre direto na conversa. Sem telefone, você escolhe o grupo da equipe na hora.", style = MaterialTheme.typography.bodyMedium)
         equipes.forEachIndexed { i, e ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

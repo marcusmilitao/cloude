@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sem o serviço que lê notificações, e portanto sem a permissão que o Play Protect bloqueia fora da Play Store. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <service android:name="br.com.despachoos.GroupListener" tools:node="remove" />
+    </application>
+</manifest>

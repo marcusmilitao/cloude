@@ -13,8 +13,8 @@ android {
         applicationId = "br.com.despachoos"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
         // O nome do grupo também fica fora do repositório; vazio, a pessoa escreve em Ajustes.
         buildConfigField("String", "GRUPO", "\"${System.getenv("DESPACHO_GRUPO").orEmpty()}\"")
     }
@@ -27,6 +27,12 @@ android {
             keyAlias = "despacho"
             keyPassword = System.getenv("DESPACHO_SENHA")
         }
+    }
+    // "completa" lê o grupo sozinha; "manual" só cadastra por colar, compartilhar ou conversa exportada.
+    flavorDimensions += "leitura"
+    productFlavors {
+        create("completa") { dimension = "leitura"; buildConfigField("boolean", "LEITURA", "true") }
+        create("manual") { dimension = "leitura"; versionNameSuffix = "-manual"; buildConfigField("boolean", "LEITURA", "false") }
     }
     buildTypes {
         release {

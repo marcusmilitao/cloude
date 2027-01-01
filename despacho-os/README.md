@@ -18,7 +18,9 @@ O WhatsApp não oferece leitura de grupos para apps, por isso a leitura depende 
 
 Com JDK 17+ e o Android SDK 35, dentro desta pasta:
 
-    ./gradlew :app:testDebugUnitTest
+    ./gradlew :app:testCompletaDebugUnitTest :app:testManualDebugUnitTest
     DESPACHO_KEYSTORE=/caminho/despacho.jks DESPACHO_SENHA=... DESPACHO_GRUPO="Nome do grupo" ./gradlew :app:assembleRelease
+
+São dois APKs: `completa` lê o grupo sozinha; `manual` não tem a permissão de notificações, que o Play Protect bloqueia em APKs instalados fora da Play Store.
 
 `DESPACHO_GRUPO` é opcional e já deixa o grupo preenchido. A chave não fica no repositório. Use sempre a mesma: com outra, o Android recusa a atualização por cima.

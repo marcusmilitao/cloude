@@ -28,7 +28,7 @@ fun TelaInicio(abrir: (Long) -> Unit, nova: () -> Unit, ajustes: () -> Unit) {
     var aba by rememberSaveable { mutableStateOf(Situacao.NOVA) }
     var busca by rememberSaveable { mutableStateOf("") }
     var pronto by remember { mutableStateOf(true) }
-    LifecycleResumeEffect(Unit) { pronto = GroupListener.permitido(context) && Ajustes(context).grupo.isNotEmpty(); onPauseOrDispose { } }
+    LifecycleResumeEffect(Unit) { pronto = !BuildConfig.LEITURA || GroupListener.permitido(context) && Ajustes(context).grupo.isNotEmpty(); onPauseOrDispose { } }
 
     Scaffold(
         topBar = { TopAppBar({ Text("Despacho OS", fontWeight = FontWeight.Bold) }, actions = { IconButton(ajustes) { Icon(Icons.Default.Settings, "Ajustes") } }) },
