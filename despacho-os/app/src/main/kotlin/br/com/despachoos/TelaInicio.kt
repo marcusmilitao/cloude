@@ -28,13 +28,15 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TelaInicio(abrir: (Long) -> Unit, nova: () -> Unit, ajustes: () -> Unit, equipes: () -> Unit) {
+fun TelaInicio(abrir: (Long) -> Unit, nova: () -> Unit, ajustes: () -> Unit, equipes: () -> Unit, rota: (Int) -> Unit) {
     val context = LocalContext.current
     val ordens by doBanco<List<Ordem>?>(Unit, null) { it.ordens() }
     var aba by rememberSaveable { mutableStateOf(Situacao.NOVA) }
     var busca by rememberSaveable { mutableStateOf("") }
     var equipe by rememberSaveable { mutableStateOf("") } // vazio: todas
     val agora by agoraMesmo()
+    val nomes = remember { Ajustes(context).equipes.map { it.nome } }
+    val previstas by doBanco<Map<Long, Etapa>?>(agora, null) { b -> programacoes(context, b.ordens(), agora).flatMap { it.etapas }.associateBy { it.ordem.id } }
     val cadastradas = remember { Ajustes(context).equipes.map { it.nome } }
     var selecao by rememberSaveable { mutableStateOf<List<Long>?>(null) } // null: fora do modo de seleção
     var excluindo by rememberSaveable { mutableStateOf(false) }
@@ -125,12 +127,14 @@ fun TelaInicio(abrir: (Long) -> Unit, nova: () -> Unit, ajustes: () -> Unit, equ
                     if (termos.isEmpty() && aba == Situacao.DESPACHADA && posicoes[o.id] == 0) Row(Modifier.padding(top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(o.equipe, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Text(filas[o.equipe].orEmpty().size.let { if (it > 1) "${it - 1} na fila" else "Fila vazia" }, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val i = cadastradas.indexOf(o.equipe)
+                        if (i >= 0 && s == null) TextButton({ rota(i) }) { Icon(Icons.Default.Route, null); Spacer(Modifier.width(6.dp)); Text("Rota") }
                     }
                     if (termos.isEmpty() && aba == Situacao.NOVA && lista[0].alta && (o.id == lista[0].id || o.id == lista.firstOrNull { !it.alta }?.id)) Text(
                         if (o.alta) "Prioridade alta: ${lista.count { it.alta }}" else "Demais: ${lista.count { !it.alta }}", Modifier.padding(top = 4.dp, bottom = 10.dp),
                         style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = if (o.alta) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                     )
-                    CartaoOrdem(o, agora, posicoes[o.id], o.id in referencias, termos.isNotEmpty(), s?.let { o.id in it }) { if (s == null) abrir(o.id) else selecao = if (o.id in s) s - o.id else s + o.id }
+                    CartaoOrdem(o, agora, posicoes[o.id], if (o.equipe !in nomes) null else previstas.let { if (it == null) "Calculando a previsão…" else it[o.id]?.previsto(agora) }, o.id in referencias, termos.isNotEmpty(), s?.let { o.id in it }) { if (s == null) abrir(o.id) else selecao = if (o.id in s) s - o.id else s + o.id }
                 }
             }
         }
@@ -153,7 +157,7 @@ fun MarcarTodas(marcadas: Int, total: Int, marcar: () -> Unit, desmarcar: () -> 
 }
 
 @Composable
-private fun CartaoOrdem(o: Ordem, agora: Long, posicao: Int?, referencia: Boolean, mostrarSituacao: Boolean, marcada: Boolean?, abrir: () -> Unit) = Card(
+private fun CartaoOrdem(o: Ordem, agora: Long, posicao: Int?, prevista: String?, referencia: Boolean, mostrarSituacao: Boolean, marcada: Boolean?, abrir: () -> Unit) = Card(
     onClick = abrir, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLow),
     border = if (o.alta && o.emAberto) BorderStroke(2.dp, MaterialTheme.colorScheme.error) else null,
 ) {
@@ -172,6 +176,7 @@ private fun CartaoOrdem(o: Ordem, agora: Long, posicao: Int?, referencia: Boolea
         if (o.servico.isNotBlank() && o.endereco.isNotBlank())
             Text(o.servico, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         LinhaDeTempos(o, agora, posicao)
+        if (o.situacao == Situacao.DESPACHADA && prevista != null) Text(prevista, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
         if (referencia) SeloReferencia()
         if (o.simulada) Text("TESTE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary)
         if (o.equipe.isNotBlank() || mostrarSituacao)

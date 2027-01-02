@@ -17,6 +17,16 @@ fun linkTrajeto(origem: String, o: Ordem): String {
     return "https://www.google.com/maps/dir/?api=1&origin=${limpo(origem)}&destination=${limpo(o.enderecoCompleto)}&travelmode=driving"
 }
 
+/** Saída, até 9 paradas e chegada: o limite do link do Google Maps. */
+const val MAXIMO_DE_PONTOS = 11
+
+/** A rota passando pelos endereços na ordem dada. Com dois ou mais. */
+fun linkRota(enderecos: List<String>): String {
+    val l = enderecos.take(MAXIMO_DE_PONTOS).map(::limpo)
+    val meio = l.subList(1, l.size - 1)
+    return "https://www.google.com/maps/dir/?api=1&origin=${l.first()}&destination=${l.last()}" + (if (meio.isEmpty()) "" else "&waypoints=" + meio.joinToString("%7C")) + "&travelmode=driving"
+}
+
 /** O Google Maps aceita até 9 paradas por link, o que dá 6 equipes. */
 const val MAXIMO_NO_MAPS = 6
 
@@ -82,6 +92,7 @@ fun Context.enviarParaEquipe(o: Ordem, e: Equipe): Boolean {
 fun Context.abrirMapa(o: Ordem) = abrir(Intent(Intent.ACTION_VIEW, Uri.parse(linkMapa(o))))
 fun Context.abrirTrajeto(origem: String, o: Ordem) = abrir(Intent(Intent.ACTION_VIEW, Uri.parse(linkTrajeto(origem, o))))
 fun Context.abrirTodosTrajetos(origens: List<String>, o: Ordem) = abrir(Intent(Intent.ACTION_VIEW, Uri.parse(linkTodosTrajetos(origens, o))))
+fun Context.abrirRota(enderecos: List<String>) = abrir(Intent(Intent.ACTION_VIEW, Uri.parse(linkRota(enderecos))))
 fun Context.abrirSite(u: String) = abrir(Intent(Intent.ACTION_VIEW, Uri.parse(u)))
 fun Context.ligar(t: String) = abrir(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + t.filter { it.isDigit() || it == '+' })))
 fun Context.abrirAcessoNotificacoes() = abrir(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))

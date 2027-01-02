@@ -36,7 +36,7 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-private fun CampoMinutos(nome: String, inicial: Int, modifier: Modifier, mudar: (Int) -> Unit) {
+fun CampoMinutos(nome: String, inicial: Int, modifier: Modifier, mudar: (Int) -> Unit) {
     var texto by rememberSaveable { mutableStateOf(if (inicial > 0) "$inicial" else "") }
     OutlinedTextField(
         texto, { t -> texto = t.filter { it.isDigit() }.take(5); mudar(texto.toIntOrNull() ?: 0) }, modifier, singleLine = true,
@@ -213,6 +213,9 @@ fun TelaAjustes(voltar: () -> Unit, abrir: (String) -> Unit) {
             }
             if (teste.isNotEmpty()) Text(teste)
         }
+
+        Secao("Previsão de atendimento")
+        OutlinedButton({ abrir("tempos") }, Modifier.fillMaxWidth()) { Text("Tempo médio por tipo de ocorrência") }
 
         Secao("Testar e recuperar")
         OutlinedButton({ abrir("simular") }, Modifier.fillMaxWidth()) { Text("Criar OS de teste") }

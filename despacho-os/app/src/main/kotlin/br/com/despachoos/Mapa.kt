@@ -173,6 +173,24 @@ data class Sugestao(val equipe: Equipe, val km: Double?, val exato: Boolean, val
 
 private const val TURNO = 12 * 3_600_000L
 
+/** De onde a equipe sai. [origem]: endereço para abrir no Google Maps. */
+data class Partida(val ponto: Lugar?, val motivo: String, val origem: String)
+
+private fun Ordem.onde() = bairro.ifBlank { endereco }
+
+/** Onde a equipe estava em [quando], sem nenhuma OS aberta: posição informada ou última concluída no turno, a mais recente; senão, a base. */
+fun partida(e: Equipe, ordens: List<Ordem>, mapa: Mapa, quando: Long): Partida {
+    val concluida = ordens.filter { it.equipe == e.nome && it.situacao == Situacao.CONCLUIDA && quando - it.encerradaEm in 0 until TURNO }.maxByOrNull { it.encerradaEm }
+    val informada = e.ondeEm.takeIf { e.onde.isNotBlank() && quando - it in 0 until TURNO } ?: 0
+    fun doTexto(t: String, motivo: String) = Partida(mapa.localizar(t), motivo, "$t, $PORTO_ALEGRE")
+    return when {
+        informada > (concluida?.encerradaEm ?: 0) -> doTexto(e.onde, "informada em ${e.onde}")
+        concluida != null -> Partida(mapa.localizar(concluida.endereco, concluida.bairro), "concluiu a última em ${concluida.onde()}", concluida.enderecoCompleto)
+        e.base.isNotBlank() -> doTexto(e.base, "base em ${e.base}")
+        else -> Partida(null, "", "")
+    }
+}
+
 /**
  * Ordena as equipes da mais próxima para a mais distante, em linha reta.
  * A distância sai sempre da OS com a etiqueta de referência (ver [referencia]).
@@ -185,22 +203,11 @@ fun sugerirEquipes(alvo: Ordem, equipes: List<Equipe>, ordens: List<Ordem>, mapa
     return equipes.map { e ->
         val fila = filas[e.nome].orEmpty()
         val entra = fila.withIndex().count { (i, o) -> i == 0 || o.vez <= alvo.vez }
-        val concluida = validas.filter { it.equipe == e.nome && it.situacao == Situacao.CONCLUIDA && agora - it.encerradaEm < TURNO }.maxByOrNull { it.encerradaEm }
-        val informada = e.ondeEm.takeIf { e.onde.isNotBlank() && agora - it < TURNO } ?: 0
-        fun Ordem.onde() = bairro.ifBlank { endereco }
-        var origem = ""
-        fun Ordem.ponto(): Lugar? { origem = enderecoCompleto; return mapa.localizar(endereco, bairro) }
-        fun doTexto(t: String): Lugar? { origem = "$t, $PORTO_ALEGRE"; return mapa.localizar(t) }
-        val (ponto, motivo) = when {
-            fila.isNotEmpty() -> referencia(fila)!!.let { it.ponto() to "referência em ${it.onde()}" }
-            informada > (concluida?.encerradaEm ?: 0) -> doTexto(e.onde) to "informada em ${e.onde}"
-            concluida != null -> concluida.ponto() to "concluiu a última em ${concluida.onde()}"
-            e.base.isNotBlank() -> doTexto(e.base) to "base em ${e.base}"
-            else -> null to ""
-        }
+        val p = referencia(fila)?.let { Partida(mapa.localizar(it.endereco, it.bairro), "referência em ${it.onde()}", it.enderecoCompleto) } ?: partida(e, validas, mapa, agora)
+        val ponto = p.ponto; val motivo = p.motivo
         val km = if (destino != null && ponto != null) ponto.km(destino) else null
         val texto = if (ponto == null && motivo.isNotEmpty()) "endereço não localizado: $motivo" else motivo
-        Sugestao(e, km, destino?.exato == true && ponto?.exato == true, texto, fila.size, entra, origem, ponto, destino)
+        Sugestao(e, km, destino?.exato == true && ponto?.exato == true, texto, fila.size, entra, p.origem, ponto, destino)
     }.sortedWith(compareBy({ it.km ?: Double.MAX_VALUE }, { it.abertas }))
 }
 

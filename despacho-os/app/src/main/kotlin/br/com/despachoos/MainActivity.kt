@@ -139,12 +139,14 @@ fun App(compartilhado: String?, conversa: Uri?, avisada: Long?, consumido: () ->
         when (tela.substringBefore('/')) {
             "nova" -> TelaEditar(0, rascunho, voltar) { pilha = listOf("inicio", "ordem/$it") }
             "editar" -> TelaEditar(id, "", voltar) { voltar() }
-            "ordem" -> TelaOrdem(id, voltar, { abrir("editar/$id") }, { abrir("equipes") }, despachar)
+            "ordem" -> TelaOrdem(id, voltar, { abrir("editar/$id") }, { abrir("equipes") }, { abrir("rota/$it") }, despachar)
             "ajustes" -> TelaAjustes(voltar) { arquivo = null; abrir(it) }
-            "equipes" -> TelaEquipes(voltar) { abrir("ordem/$it") }
+            "equipes" -> TelaEquipes(voltar, { abrir("rota/$it") }) { abrir("ordem/$it") }
+            "rota" -> TelaRota(id.toInt(), voltar) { abrir("ordem/$it") }
+            "tempos" -> TelaTempos(voltar)
             "simular" -> TelaSimular(voltar) { abrir("ordem/$it") }
             "recuperar" -> TelaRecuperar(arquivo, voltar)
-            else -> TelaInicio({ abrir("ordem/$it") }, { rascunho = ""; abrir("nova") }, { abrir("ajustes") }, { abrir("equipes") })
+            else -> TelaInicio({ abrir("ordem/$it") }, { rascunho = ""; abrir("nova") }, { abrir("ajustes") }, { abrir("equipes") }, { abrir("rota/$it") })
         }
     }
     pendente?.let { p ->

@@ -5,6 +5,7 @@ App Android que lê as demandas de um grupo do WhatsApp, cadastra cada uma como 
 - **Entrada**: leitura das notificações do grupo configurado (`GroupListener.kt`), colar, compartilhar ou digitar
 - **Interpretação**: lê o modelo "DESPACHO DE OCORRÊNCIA" (prioridade, data, tipo, protocolos, nome, telefone, endereço, descrição) em `Leitor.kt`; o resto da conversa é ignorado
 - **Mapa do período**: imagem com os pontos das ocorrências, desenhada no celular sem internet (`MapaDoPeriodo.kt`)
+- **Rota de atendimento**: horários previstos de cada equipe pela fila, com deslocamento e tempo médio por tipo (`Programacao.kt`); cada OS aceita uma previsão própria; o despacho pode seguir a mais próxima ou a que libera antes
 - **Comparar trajetos**: a OS nova e a referência de cada equipe num mapa só, da mais próxima para a mais distante
 - **Aviso com som**: cada OS que entra pelo grupo gera uma notificação, sem nome nem telefone; prioridade alta usa um canal próprio (`Avisos.kt`)
 - **Teste**: trata um texto como recém-chegado no grupo; a OS fica marcada como teste

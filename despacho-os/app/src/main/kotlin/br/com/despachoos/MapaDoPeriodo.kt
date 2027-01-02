@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import androidx.core.content.FileProvider
 import java.io.File
@@ -54,6 +55,24 @@ private class Quadro(pontos: List<Lugar>, rodape: Int, mapa: Mapa) {
     fun bola(bx: Float, by: Float, raio: Float, cor: Int, borda: Int, t: String = "") {
         p.style = Paint.Style.FILL; p.color = borda; c.drawCircle(bx, by, raio + 7, p); p.color = cor; c.drawCircle(bx, by, raio, p)
         if (t.isNotEmpty()) texto(t, bx, by + 11, 32f, Color.WHITE, negrito = true, centro = true)
+    }
+
+    private val ocupadas = mutableListOf<RectF>()
+    /** Reserva o lugar de um ponto, para nenhuma etiqueta cair em cima dele. */
+    fun reservar(l: Lugar, raio: Float) { ocupadas += RectF(x(l) - raio, y(l) - raio, x(l) + raio, y(l) + raio) }
+
+    /** Nome ao lado do ponto, no primeiro lado livre: direita, esquerda, abaixo ou acima. */
+    fun etiqueta(t: String, l: Lugar, raio: Float, cor: Int) {
+        val texto = caber(t, 32f, 420f, true); val larg = p.measureText(texto) + 28; val alt = 48f
+        val px = x(l); val py = y(l); val d = raio + 12
+        fun caixa(e: Float, a: Float) = RectF(e, a, e + larg, a + alt)
+        val opcoes = (0..6).flatMap { n -> val v = n * (alt + 6)
+            listOf(caixa(px + d, py - alt / 2 + v), caixa(px - d - larg, py - alt / 2 + v), caixa(px - larg / 2, py + d + v), caixa(px - larg / 2, py - d - alt - v)) }
+        val r = opcoes.firstOrNull { o -> o.left >= 6 && o.right <= LADO - 6 && o.top >= TOPO + 6 && o.bottom <= base - 6 && ocupadas.none { RectF.intersects(it, o) } } ?: opcoes[0]
+        ocupadas += r
+        p.style = Paint.Style.FILL; p.color = Color.WHITE; c.drawRoundRect(r.left - 4, r.top - 4, r.right + 4, r.bottom + 4, 14f, 14f, p)
+        p.color = cor; c.drawRoundRect(r, 11f, 11f, p)
+        texto(texto, r.left + 14, r.top + 35, 32f, Color.WHITE, negrito = true)
     }
 
     init {
@@ -131,6 +150,9 @@ fun desenharTrajetos(destino: Lugar, endereco: String, trajetos: List<Trajeto>, 
     }
     q.bola(dx, dy, 34f, VERMELHO, Color.WHITE, "OS")
     for ((i, t) in trajetos.withIndex().reversed()) t.de?.let { q.bola(q.x(it), q.y(it), 27f, CORES[i % CORES.size], Color.WHITE, "${i + 1}") }
+    // O número é só a ordem de distância; o nome evita confundir com o da equipe.
+    q.reservar(destino, 41f); for (t in trajetos) t.de?.let { q.reservar(it, 34f) }
+    trajetos.forEachIndexed { i, t -> t.de?.let { q.etiqueta(t.equipe, it, 34f, CORES[i % CORES.size]) } }
     q.titulo("Distância das equipes até a OS", endereco)
     trajetos.forEachIndexed { i, t ->
         val ty = q.base + 20 + i * 110
@@ -139,6 +161,33 @@ fun desenharTrajetos(destino: Lugar, endereco: String, trajetos: List<Trajeto>, 
         q.texto(q.caber(t.detalhe, 32f, LADO - 160f), 120f, ty + 86, 32f, 0xFF47575F.toInt())
     }
     q.fonte(q.base + 60 + trajetos.size * 110)
+    return q.imagem
+}
+
+/** A rota de uma equipe: saída, paradas numeradas e horários. Nulo se nenhum endereço foi localizado. */
+fun desenharRota(r: Programacao, agora: Long, mapa: Mapa): Bitmap? {
+    val pontos = r.etapas.mapNotNull { it.lugar }
+    if (pontos.isEmpty()) return null
+    val saida = r.partida.ponto
+    val q = Quadro(listOfNotNull(saida) + pontos, 90 + r.etapas.size * 150, mapa)
+    fun cor(e: Etapa) = if (e.ordem.alta) VERMELHO else CORES[0]
+    val caminho = listOfNotNull(saida) + pontos
+    for ((larg, cor) in listOf(18f to Color.WHITE, 10f to CORES[0])) for ((a, b) in caminho.zipWithNext()) {
+        q.p.style = Paint.Style.STROKE; q.p.strokeWidth = larg; q.p.color = cor; q.c.drawLine(q.x(a), q.y(a), q.x(b), q.y(b), q.p)
+    }
+    saida?.let { q.bola(q.x(it), q.y(it), 22f, CINZA, Color.WHITE); q.reservar(it, 30f) }
+    for (i in r.etapas.indices.reversed()) r.etapas[i].lugar?.let { q.bola(q.x(it), q.y(it), 27f, cor(r.etapas[i]), Color.WHITE, "${i + 1}"); q.reservar(it, 34f) }
+    for (e in r.etapas) e.lugar?.let { q.etiqueta("${horaPrevista(e.inicio, agora)} a ${horaPrevista(e.fim, agora)}", it, 34f, cor(e)) }
+    saida?.let { q.etiqueta("Saída", it, 30f, CINZA) }
+    q.titulo("Rota da ${r.equipe}", "Término previsto: ${horaPrevista(r.termina!!, agora)}")
+    r.etapas.forEachIndexed { i, e ->
+        val ty = q.base + 20 + i * 150
+        q.bola(70f, ty + 46, 27f, if (e.lugar == null) CINZA else cor(e), Color.WHITE, "${i + 1}")
+        q.texto(q.caber(e.ordem.enderecoCompleto, 36f, LADO - 160f, true), 120f, ty + 42, 36f, 0xFF17232A.toInt(), negrito = true)
+        q.texto(e.previsto(agora), 120f, ty + 84, 32f, 0xFF17232A.toInt())
+        q.texto(q.caber(e.percurso() + if (e.lugar == null) " (fora do mapa)" else "", 30f, LADO - 160f), 120f, ty + 124, 30f, 0xFF47575F.toInt())
+    }
+    q.fonte(q.base + 60 + r.etapas.size * 150)
     return q.imagem
 }
 

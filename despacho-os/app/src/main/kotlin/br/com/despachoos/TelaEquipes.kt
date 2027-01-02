@@ -20,7 +20,7 @@ import kotlinx.coroutines.withContext
 
 /** Quem está atendendo o quê, e onde cada equipe está. */
 @Composable
-fun TelaEquipes(voltar: () -> Unit, abrir: (Long) -> Unit) {
+fun TelaEquipes(voltar: () -> Unit, rota: (Int) -> Unit, abrir: (Long) -> Unit) {
     val context = LocalContext.current
     val ajustes = remember { Ajustes(context) }
     val banco = Banco.de(context)
@@ -29,6 +29,8 @@ fun TelaEquipes(voltar: () -> Unit, abrir: (Long) -> Unit) {
     val ordens by doBanco(Unit, emptyList<Ordem>()) { it.ordens() }
     val agora by agoraMesmo()
     val resumos = remember(ordens, equipes, agora) { resumir(equipes.map { it.nome }, ordens, agora) }
+
+    val programacoes by doBanco(equipes to agora, emptyMap<String, Programacao>()) { b -> programacoes(context, b.ordens(), agora).associateBy { it.equipe } }
 
     TelaBase("Equipes", voltar) {
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.primaryContainer)) {
@@ -52,6 +54,8 @@ fun TelaEquipes(voltar: () -> Unit, abrir: (Long) -> Unit) {
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerLow)) {
                 Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
                     OrdensDaEquipe(resumo, agora, abrir, banco::usarComoReferencia)
+                    if (resumo.fila.isNotEmpty()) Text(programacoes[e.nome]?.liberacao(agora) ?: "…", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    if (resumo.fila.isNotEmpty()) FilledTonalButton({ rota(i) }, Modifier.fillMaxWidth()) { Icon(Icons.Default.Route, null); Spacer(Modifier.width(8.dp)); Text("Rota e horários da ${e.nome}") }
                     CampoLugar("Está agora em", e.onde, e.onde.takeIf { it.isNotBlank() }?.let { "Informado ${haQuanto(e.ondeEm).lowercase()}. Vale por 12 horas, com a fila vazia." } ?: "Opcional, para quando a fila estiver vazia. Rua e número, ou só o bairro.") { t ->
                         if (t.isBlank()) mudar(e.copy(onde = "", ondeEm = 0)) else conferir(t) { mudar(e.copy(onde = t, ondeEm = System.currentTimeMillis())) }
                     }

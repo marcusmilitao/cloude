@@ -111,4 +111,25 @@ class MapaTest {
         val b = listOf("Restinga", "Cristal", "Sarandi", "Centro", "Lomba do Pinheiro", "Azenha"); for (x in b) assertNotNull(x, r.localizar(x))
         assertTrue("carga $carga ms", carga < 5000)
     }
+
+    @Test fun previsaoPorTipo() {
+        val l = listOf(TempoDoTipo("Vistoria", 20), TempoDoTipo("Vistoria técnica", 40), TempoDoTipo("Poda", 0), TempoDoTipo("", 99))
+        assertEquals(40, prever(0, "VISTORIA TECNICA", l, 60).minutos); assertEquals(40, prever(0, "Vistoria técnica no telhado", l, 60).minutos); assertEquals(20, prever(0, "Vistoria geral", l, 60).minutos)
+        assertEquals(60, prever(0, "Poda", l, 60).minutos); assertEquals(60, prever(0, "", l, 60).minutos); assertEquals(60, prever(0, "Revistoria", l, 60).minutos); assertEquals(15, prever(15, "Vistoria", l, 60).minutos)
+    }
+
+    @Test fun horariosDaRota() {
+        // Sem base de ruas, as coordenadas bastam para o cálculo.
+        val m = Mapa(null); val min = 60_000L; val agora = 1_000 * min
+        fun os(id: Long, e: String, ini: Long = 0) = Ordem(id = id, endereco = e, equipe = "A", situacao = Situacao.DESPACHADA, despachadaEm = id, iniciadaEm = ini)
+        val a = "-30.0300,-51.2000"; val b = "-30.0300,-51.1500"; val eq = Equipe("A", base = "-30.0300,-51.2100")
+        fun rota(agora: Long, vararg l: Ordem) = programar(eq, l.toList(), m, agora, 30, 0) { Previsao(30, "") }
+        // 0,96 km a 30 km/h: 2 min; 4,8 km: 10 min.
+        val r = rota(agora, os(1, a, agora - 10 * min), os(2, b), os(3, "lugar nenhum"), os(4, a))
+        assertEquals(listOf(2, 10, null, 10), r.etapas.map { it.deslocamento })
+        assertEquals(listOf(-8L, 32L, 62L, 102L), r.etapas.map { (it.inicio - agora) / min }); assertEquals(listOf(22L, 62L, 92L, 132L), r.etapas.map { (it.fim - agora) / min }); assertFalse(r.etapas[0].atrasada)
+        // Atrasada: a próxima conta a partir de agora, não do fim que já passou.
+        val t = rota(agora, os(1, a, agora - 90 * min), os(2, b)); assertTrue(t.etapas[0].atrasada); assertEquals(agora + 10 * min, t.etapas[1].inicio)
+        assertEquals(0, rota(agora).etapas.size)
+    }
 }

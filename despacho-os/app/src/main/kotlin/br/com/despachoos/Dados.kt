@@ -46,6 +46,8 @@ data class Ordem(
     val iniciadaEm: Long = 0,
     /** Quando foi escolhida à mão como referência de distância; 0 se não foi. */
     val referenciaEm: Long = 0,
+    /** Minutos de atendimento informados à mão; 0 usa o tempo do tipo. */
+    val previsao: Int = 0,
 ) {
     val simulada get() = remetente == SIMULACAO
     val titulo get() = if (numero.isNotBlank()) numero else if (protocolo156.isNotBlank()) "156: $protocolo156" else "OS sem nº · #$id"
@@ -86,7 +88,7 @@ private val NOVAS_V2 = listOf("prioridade", "tipo", "protocolo156", "data")
 private val COLUNAS = listOf("numero", "cliente", "telefone", "endereco", "bairro", "cidade", "servico", "alerta", "equipe", "mensagem", "remetente") + NOVAS_V2
 
 /** Banco local com as ordens, o histórico e as mensagens já lidas. */
-class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "despacho.db", null, 4) {
+class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "despacho.db", null, 5) {
     /** Muda a cada gravação; as telas observam para recarregar. */
     val versao = MutableStateFlow(0)
 
@@ -95,7 +97,7 @@ class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "d
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             "CREATE TABLE ordem(id INTEGER PRIMARY KEY AUTOINCREMENT, situacao TEXT NOT NULL, criada_em INTEGER NOT NULL, " +
-                "despachada_em INTEGER NOT NULL, encerrada_em INTEGER NOT NULL, iniciada_em INTEGER NOT NULL DEFAULT 0, referencia_em INTEGER NOT NULL DEFAULT 0, " + COLUNAS.joinToString { "$it TEXT NOT NULL" } + ")"
+                "despachada_em INTEGER NOT NULL, encerrada_em INTEGER NOT NULL, iniciada_em INTEGER NOT NULL DEFAULT 0, referencia_em INTEGER NOT NULL DEFAULT 0, previsao INTEGER NOT NULL DEFAULT 0, " + COLUNAS.joinToString { "$it TEXT NOT NULL" } + ")"
         )
         db.execSQL("CREATE TABLE evento(ordem INTEGER NOT NULL REFERENCES ordem(id) ON DELETE CASCADE, quando INTEGER NOT NULL, texto TEXT NOT NULL)")
         db.execSQL("CREATE TABLE lida(chave TEXT PRIMARY KEY, quando INTEGER NOT NULL)")
@@ -103,6 +105,7 @@ class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "d
 
     override fun onUpgrade(db: SQLiteDatabase, antiga: Int, nova: Int) {
         if (antiga < 2) for (c in NOVAS_V2) db.execSQL("ALTER TABLE ordem ADD COLUMN $c TEXT NOT NULL DEFAULT ''")
+        if (antiga < 5) db.execSQL("ALTER TABLE ordem ADD COLUMN previsao INTEGER NOT NULL DEFAULT 0")
         if (antiga < 4) db.execSQL("ALTER TABLE ordem ADD COLUMN referencia_em INTEGER NOT NULL DEFAULT 0")
         if (antiga < 3) {
             db.execSQL("ALTER TABLE ordem ADD COLUMN iniciada_em INTEGER NOT NULL DEFAULT 0")
@@ -112,7 +115,7 @@ class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "d
     }
 
     private fun valores(o: Ordem) = ContentValues().apply {
-        put("situacao", o.situacao.name); put("criada_em", o.criadaEm); put("despachada_em", o.despachadaEm); put("encerrada_em", o.encerradaEm); put("iniciada_em", o.iniciadaEm); put("referencia_em", o.referenciaEm)
+        put("situacao", o.situacao.name); put("criada_em", o.criadaEm); put("despachada_em", o.despachadaEm); put("encerrada_em", o.encerradaEm); put("iniciada_em", o.iniciadaEm); put("referencia_em", o.referenciaEm); put("previsao", o.previsao)
         listOf(o.numero, o.cliente, o.telefone, o.endereco, o.bairro, o.cidade, o.servico, o.alerta, o.equipe, o.mensagem, o.remetente, o.prioridade, o.tipo, o.protocolo156, o.data)
             .forEachIndexed { i, v -> put(COLUNAS[i], v) }
     }
@@ -123,7 +126,7 @@ class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "d
         return Ordem(
             l("id"), Situacao.valueOf(t("situacao")), t("numero"), t("cliente"), t("telefone"), t("endereco"), t("bairro"), t("cidade"),
             t("servico"), t("alerta"), t("equipe"), t("mensagem"), t("remetente"), l("criada_em"), l("despachada_em"), l("encerrada_em"),
-            t("prioridade"), t("tipo"), t("protocolo156"), t("data"), l("iniciada_em"), l("referencia_em"),
+            t("prioridade"), t("tipo"), t("protocolo156"), t("data"), l("iniciada_em"), l("referencia_em"), l("previsao").toInt(),
         )
     }
 
@@ -265,7 +268,7 @@ class Banco private constructor(context: Context) : SQLiteOpenHelper(context, "d
                 put("situacao", Situacao.valueOf(j.getString("situacao")).name)
                 for (k in listOf("criada_em", "despachada_em", "encerrada_em")) put(k, j.getLong(k))
                 put("iniciada_em", if (j.has("iniciada_em")) j.getLong("iniciada_em") else if (j.getString("situacao") == "CONCLUIDA") j.getLong("despachada_em") else 0)
-                put("referencia_em", j.optLong("referencia_em"))
+                put("referencia_em", j.optLong("referencia_em")); put("previsao", j.optInt("previsao"))
                 for (k in COLUNAS) put(k, if (k in NOVAS_V2) j.optString(k) else j.getString(k))
             }
             val id = db.insertOrThrow("ordem", null, cv)
@@ -330,6 +333,20 @@ class Ajustes(context: Context) {
     var velocidade: Int
         get() = p.getInt("velocidade", 25)
         set(v) = p.edit { putInt("velocidade", if (v > 0) v else 25) }
+
+    /** Tempo médio de atendimento por tipo de ocorrência. */
+    var temposPorTipo: List<TempoDoTipo>
+        get() = p.getString("tempos", null)?.let { s -> JSONArray(s).let { a -> List(a.length()) { a.getJSONObject(it).run { TempoDoTipo(getString("tipo"), getInt("minutos")) } } } }.orEmpty()
+        set(v) = p.edit { putString("tempos", JSONArray(v.map { JSONObject().put("tipo", it.tipo).put("minutos", it.minutos) }).toString()) }
+    /** Minutos de atendimento dos tipos sem cadastro. */
+    var tempoPadrao: Int
+        get() = p.getInt("tempo_padrao", 60)
+        set(v) = p.edit { putInt("tempo_padrao", if (v > 0) v else 60) }
+
+    /** No despacho, ordenar por quem libera antes; desligado, pela mais próxima. */
+    var porLiberacao: Boolean
+        get() = p.getBoolean("por_liberacao", false)
+        set(v) = p.edit { putBoolean("por_liberacao", v) }
 
     /** Aviso com som quando entra OS pelo grupo. */
     var avisarNova: Boolean

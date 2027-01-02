@@ -377,6 +377,64 @@ class AppTest {
         System.getenv("FOTOS")?.let { f -> File(f, "23-trajetos.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
     }
 
+    @Test fun rotaDeAtendimentoDaEquipe() {
+        org.junit.Assume.assumeFalse("base de ruas não gerada", Mapa.de(ctx).vazio)
+        val aj = Ajustes(ctx); aj.equipes = listOf(Equipe("Equipe 1", base = "Centro Histórico"), Equipe("Equipe 2"))
+        aj.temposPorTipo = listOf(TempoDoTipo("Vistoria técnica", 40)); aj.tempoPadrao = 50
+        val t = System.currentTimeMillis() - 5 * 60_000
+        fun os(n: String, e: String, b: String, tipo: String, prio: String = "") = banco.salvar(Ordem(numero = n, endereco = e, bairro = b, tipo = tipo, prioridade = prio, criadaEm = t, equipe = "Equipe 1", situacao = Situacao.DESPACHADA, despachadaEm = t + n.last().code), "x")
+        val r1 = os("R1", "Av. Ipiranga, 1200", "Azenha", "Vistoria técnica"); os("R2", "Av. Assis Brasil, 3000", "Cristo Redentor", "Poda"); os("R3", "Av. Protásio Alves, 5000", "Petrópolis", "Vistoria técnica", "Alta"); os("R4", "Rua Que Não Existe Xyzw, 5", "", "")
+        // Aba Em atendimento mostra a previsão e leva à rota.
+        esperar("Em atendimento (1)"); tela.onNodeWithText("Em atendimento (1)").performClick(); esperar("Início previsto"); tela.onNodeWithText("Rota").performClick()
+        esperar("Libera às"); esperar("2. R3"); tela.onNodeWithText("Equipe 2: livre").assertExists()
+        tela.waitUntil(15_000) { tela.onAllNodesWithContentDescription("Mapa da rota da Equipe 1").fetchSemanticsNodes().isNotEmpty() }; foto("25-rota")
+        tela.onNodeWithText("Ver rota no Google Maps").performScrollTo().performClick(); tela.waitForIdle()
+        val u = shadowOf(tela.activity).nextStartedActivity.data!!
+        assertEquals("Centro Histórico, Porto Alegre - RS", u.getQueryParameter("origin")); assertEquals(3, u.getQueryParameter("waypoints")!!.split('|').size); assertTrue("Xyzw" in u.getQueryParameter("destination")!!)
+        val p = programacoes(ctx, banco.ordens(), System.currentTimeMillis())[0]; assertEquals(listOf("R1", "R3", "R2", "R4"), p.etapas.map { it.ordem.numero })
+        desenharRota(p, System.currentTimeMillis(), Mapa.de(ctx))!!.let { b -> System.getenv("FOTOS")?.let { f -> File(f, "26-mapa-da-rota.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } } }
+        assertTrue(p.texto(System.currentTimeMillis()).let { "*2. R3* (prioridade alta)" in it && "Previsão de término" in it })
+        // A previsão informada na OS vale mais que a do tipo.
+        tela.onNodeWithText("1. R1").performScrollTo().performClick(); esperar("40 min (média de Vistoria técnica)")
+        tela.onNodeWithContentDescription("Editar").performClick(); esperar("Vazio: 40 min, média de Vistoria técnica.")
+        tela.onNodeWithText("Previsão de atendimento (min)").performScrollTo().performTextInput("90"); foto("27-editar-previsao"); tela.onNodeWithText("Salvar").performClick()
+        esperar("1h30 (informado na OS)"); assertEquals(90, banco.ordem(r1)!!.previsao)
+        val copia = JSONArray(banco.exportar().toString()); banco.importar(copia); assertEquals(90, banco.ordens().single { it.numero == "R1" }.previsao)
+    }
+
+    @Test fun despachaPorLiberacao() {
+        org.junit.Assume.assumeFalse("base de ruas não gerada", Mapa.de(ctx).vazio)
+        Ajustes(ctx).equipes = listOf(Equipe("Equipe 1"), Equipe("Equipe 2"), Equipe("Equipe 3", base = "Restinga")); val t = System.currentTimeMillis() - 60_000
+        fun os(n: String, e: String, b: String, eq: String, min: Int) = banco.salvar(Ordem(numero = n, endereco = e, bairro = b, equipe = eq, previsao = min, criadaEm = t, situacao = Situacao.DESPACHADA, despachadaEm = t), "x")
+        os("L1", "Av. Ipiranga, 1200", "Azenha", "Equipe 1", 300); os("L2", "Av. Assis Brasil, 3000", "Cristo Redentor", "Equipe 2", 30)
+        val alta = banco.salvar(Ordem(numero = "L9", endereco = "Av. Ipiranga, 1300", bairro = "Azenha"), "x")
+        esperar("Novas (1)"); tela.onNodeWithText("L9").performClick(); esperar("Equipe 1 · mais próxima"); esperar("Libera às")
+        fun ordem() = tela.onAllNodesWithText("Equipe ", substring = true).fetchSemanticsNodes().sortedBy { it.positionInRoot.y }.map { n -> n.config[androidx.compose.ui.semantics.SemanticsProperties.Text].first().text }.filter { Regex("^Equipe \\d").containsMatchIn(it) }.map { it.take(8) }.distinct()
+        assertEquals(listOf("Equipe 1", "Equipe 2", "Equipe 3"), ordem())
+        tela.onNodeWithText("Libera antes").performScrollTo().performClick(); esperar("Equipe 3 · libera antes"); esperar("Da equipe que libera antes"); tela.onNodeWithText("Da mais próxima", substring = true).assertDoesNotExist(); foto("29-liberacao")
+        assertEquals(listOf("Equipe 3", "Equipe 2", "Equipe 1"), ordem()); assertTrue(Ajustes(ctx).porLiberacao)
+        // Ao reabrir, a lista já nasce na ordem escolhida; se mudasse depois, um toque rápido iria para a equipe errada.
+        tela.onNodeWithContentDescription("Voltar").performClick(); esperar("Novas (1)"); tela.mainClock.autoAdvance = false
+        tela.onNodeWithText("L9").performClick()
+        var vistas = 0
+        repeat(400) { tela.mainClock.advanceTimeByFrame(); shadowOf(android.os.Looper.getMainLooper()).idle(); if (tela.onAllNodesWithText("Despachar para").fetchSemanticsNodes().isNotEmpty()) { vistas++; assertEquals(listOf("Equipe 3", "Equipe 2", "Equipe 1"), ordem()) } else Thread.sleep(5) }
+        assertTrue(vistas > 0); tela.mainClock.autoAdvance = true
+        val agora = System.currentTimeMillis(); val l = liberacoes(ctx, banco.ordem(alta)!!, banco.ordens(), agora)
+        assertTrue(l["Equipe 3"]!!.livre); assertEquals(agora, l["Equipe 3"]!!.livreEm); assertTrue(l["Equipe 1"]!!.inicio > l["Equipe 1"]!!.livreEm)
+        // Alta fura a fila: começa antes do término do último atendimento.
+        os("L3", "Av. Ipiranga, 1500", "Azenha", "Equipe 1", 60)
+        liberacoes(ctx, banco.ordem(alta)!!.copy(prioridade = "Alta"), banco.ordens(), agora)["Equipe 1"]!!.let { assertTrue(it.inicio < it.livreEm) }
+    }
+
+    @Test fun cadastroDeTempoPorTipo() {
+        banco.salvar(Ordem(numero = "T1", endereco = "Rua A, 1", tipo = "Queda de árvore"), "x")
+        tela.onNodeWithContentDescription("Ajustes").performClick(); tela.onNodeWithText("Tempo médio por tipo de ocorrência").performScrollTo().performClick()
+        esperar("+ Queda de árvore"); tela.onNodeWithText("+ Queda de árvore").performScrollTo().performClick(); tela.waitForIdle()
+        tela.onNodeWithText("Min").performTextReplacement("120"); tela.waitForIdle(); foto("28-tempos")
+        assertEquals(listOf(TempoDoTipo("Queda de árvore", 120)), Ajustes(ctx).temposPorTipo)
+        tela.onNodeWithContentDescription("Remover Queda de árvore").performClick(); tela.waitForIdle(); assertEquals(0, Ajustes(ctx).temposPorTipo.size)
+    }
+
     @Test fun rotaComTransitoReordena() {
         org.junit.Assume.assumeFalse("base de ruas não gerada", Mapa.de(ctx).vazio)
         val antes = Rotas.buscar; val urls = java.util.Collections.synchronizedList(mutableListOf<String>())

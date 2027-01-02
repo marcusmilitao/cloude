@@ -1,5 +1,6 @@
 package br.com.despachoos
 
+import androidx.compose.foundation.horizontalScroll
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.ui.window.DialogProperties
@@ -74,31 +75,43 @@ fun MudarSituacao(quantas: Int, fechar: () -> Unit, escolher: (Situacao, String)
     )
 }
 
-private data class DadosDaOrdem(val ordem: Ordem, val eventos: List<Evento>, val posicao: Int?, val referencia: Boolean)
+private data class DadosDaOrdem(
+    val ordem: Ordem, val eventos: List<Evento>, val posicao: Int?, val referencia: Boolean, val prevista: Etapa?, val sugestoes: List<Sugestao>, val liberacoes: Map<String, Liberacao>,
+)
 
 @Composable
-fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -> Unit, despachar: (Ordem, Equipe) -> Unit) {
+fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -> Unit, rota: (Int) -> Unit, despachar: (Ordem, Equipe) -> Unit) {
     val context = LocalContext.current
     val banco = Banco.de(context)
-    val dados by doBanco<DadosDaOrdem?>(id, null) { b -> b.ordem(id)?.let { o -> b.ordens().let { DadosDaOrdem(o, b.eventos(id), posicoes(it)[id], id in referencias(it)) } } }
+    val agora by agoraMesmo()
+    val equipes = remember { Ajustes(context).equipes }
+    // Tudo numa leitura só: se um pedaço chegasse depois, os botões de despacho trocariam de lugar debaixo do dedo.
+    val dados by doBanco<DadosDaOrdem?>(id to agora, null) { b ->
+        b.ordem(id)?.let { o ->
+            val todas = b.ordens()
+            DadosDaOrdem(
+                o, b.eventos(id), posicoes(todas)[id], id in referencias(todas),
+                if (o.situacao == Situacao.DESPACHADA) programacoes(context, todas, agora).flatMap { it.etapas }.firstOrNull { it.ordem.id == id } else null,
+                sugerirEquipes(o, equipes, todas, Mapa.de(context)),
+                if (o.situacao == Situacao.NOVA || o.situacao == Situacao.DESPACHADA) liberacoes(context, o, todas, agora) else emptyMap(),
+            )
+        }
+    }
     var mudando by rememberSaveable { mutableStateOf(false) }
     var cancelando by rememberSaveable { mutableStateOf(false) }
     var excluindo by rememberSaveable { mutableStateOf(false) }
-    val (o, eventos, posicao, referencia) = dados ?: return
-    val agora by agoraMesmo()
-    val equipes = remember { Ajustes(context).equipes }
+    val (o, eventos, posicao, referencia, prevista, sugestoes, livres) = dados ?: return
     val enviaMensagem = remember { Ajustes(context).enviarMensagem }
     val velocidade = remember { Ajustes(context).velocidade }
-    val sugestoes by doBanco<List<Sugestao>?>(o, null) { b -> sugerirEquipes(o, equipes, b.ordens(), Mapa.de(context)) }
-
+    var porLiberacao by remember { mutableStateOf(Ajustes(context).porLiberacao) }
     val juntas = remember(o.mensagem) { Leitor.separar(o.mensagem).ocorrencias.size }
     var comparando by remember { mutableStateOf<Comparacao?>(null) }
     var separando by rememberSaveable { mutableStateOf(false) }
     val chave = remember { Ajustes(context).let { if (it.usarRotas) it.chaveRotas else "" } }
     val acrescimo = remember { Ajustes(context).acrescimo }
     // Só consulta para decidir um despacho; repete apenas se algum dos pontos mudar.
-    val consulta = sugestoes?.takeIf { chave.isNotEmpty() && o.situacao == Situacao.NOVA }?.map { Triple(it.equipe.nome, it.de, it.para) }?.sortedBy { it.first }
-    val rotas by produceState<Pair<Any, Map<String, Rota>>?>(null, consulta) { if (consulta != null) value = consulta to Rotas.calcular(sugestoes!!, chave) }
+    val consulta = sugestoes.takeIf { chave.isNotEmpty() && o.situacao == Situacao.NOVA }?.map { Triple(it.equipe.nome, it.de, it.para) }?.sortedBy { it.first }
+    val rotas by produceState<Pair<Any, Map<String, Rota>>?>(null, consulta) { if (consulta != null) value = consulta to Rotas.calcular(sugestoes, chave) }
 
     TelaBase(o.titulo, voltar, {
         IconButton(editar) { Icon(Icons.Default.Edit, "Editar") }
@@ -106,6 +119,9 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
     }) {
         Text(o.situacaoNaFila(posicao) + if (o.equipe.isNotBlank()) " · ${o.equipe}" else "", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         LinhaDeTempos(o, agora, posicao)
+        prevista?.let { Text(it.previsto(agora), fontWeight = FontWeight.Bold) }
+        val daEquipe = equipes.indexOfFirst { it.nome == o.equipe }
+        if (o.situacao == Situacao.DESPACHADA && daEquipe >= 0) FilledTonalButton({ rota(daEquipe) }) { Icon(Icons.Default.Route, null); Spacer(Modifier.width(8.dp)); Text("Rota e horários da ${o.equipe}") }
         if (referencia) {
             SeloReferencia()
             Text("A próxima OS mede a distância da ${o.equipe} a partir daqui. Um novo despacho leva a etiqueta; para trocar antes, abra outra OS da equipe.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -118,6 +134,7 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
         if (o.situacao == Situacao.CONFERIR) Aviso(Icons.Default.Warning, o.alerta.ifBlank { "Confira os dados antes de despachar." })
         if (o.alta) SeloPrioridade(o) else Campo("Prioridade", o.prioridade)
         Campo("Tipo de ocorrência", o.tipo)
+        if (o.emAberto) remember(o) { Ajustes(context).let { prever(o.previsao, o.tipo, it.temposPorTipo, it.tempoPadrao) } }.let { Campo("Previsão de atendimento", "${duracao(it.minutos * 60_000L)} (${it.fonte})") }
         if (o.endereco.isNotBlank()) {
             SelectionContainer { Text(o.enderecoCompleto, style = MaterialTheme.typography.headlineSmall) }
             FilledTonalButton({ context.abrirMapa(o) }) { Icon(Icons.Default.Map, null); Spacer(Modifier.width(8.dp)); Text("Ver no mapa") }
@@ -143,14 +160,16 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
                 Secao(if (o.situacao == Situacao.NOVA) "Despachar para" else if (enviaMensagem) "Enviar de novo ou trocar de equipe" else "Trocar de equipe")
                 val porRota = rotas?.takeIf { it.first == consulta }?.second.orEmpty()
                 // Espera a resposta antes de mostrar, para os botões não trocarem de lugar debaixo do dedo.
-                val consultando = consulta != null && rotas?.first != consulta && sugestoes!!.any { it.km != null }
+                val consultando = consulta != null && rotas?.first != consulta && sugestoes.any { it.km != null }
                 if (consultando) { Text("Consultando o trânsito…"); LinearProgressIndicator(Modifier.fillMaxWidth()) }
                 fun minutos(s: Sugestao) = porRota[s.equipe.nome]?.minutos ?: s.km?.let { minutosDeDeslocamento(it, velocidade, acrescimo) }
                 fun percurso(s: Sugestao) = (porRota[s.equipe.nome]?.let { "${it.minutos} min · ${distancia(it.km)}" } ?: s.km?.let { "~${minutosDeDeslocamento(it, velocidade, acrescimo)} min · ~${distancia(kmPelasRuas(it, acrescimo))}" })?.let { it + if (s.exato) "" else " (endereço aproximado)" }.orEmpty()
-                val lista = if (consultando) emptyList() else (sugestoes ?: equipes.map { Sugestao(it, null, false, "", 0) }).sortedBy { if (porRota.isEmpty()) 0 else minutos(it) ?: Int.MAX_VALUE }.filter { enviaMensagem || o.situacao == Situacao.NOVA || it.equipe.nome != o.equipe }
+                val lista = if (consultando) emptyList() else sugestoes.sortedBy { if (porRota.isEmpty()) 0 else minutos(it) ?: Int.MAX_VALUE }.filter { enviaMensagem || o.situacao == Situacao.NOVA || it.equipe.nome != o.equipe }
                 val comDistancia = lista.any { it.km != null }
-                if (sugestoes != null && !consultando) Text(
-                    if (comDistancia) (if (porRota.isNotEmpty()) "Da que chega antes para a que demora mais, pelas ruas e com o trânsito de agora (TomTom), a partir da OS de referência de cada equipe. Com ~ é estimativa." else "Da mais próxima para a mais distante, a partir da OS de referência de cada equipe. Distância estimada pelas ruas: linha reta mais $acrescimo%." + if (consulta != null) " O serviço de rotas não respondeu." else "") + if (o.alta) " Prioridade alta fura a fila." else "" else "Ainda não sei quem está mais perto: não localizei o endereço ou falta a posição das equipes.",
+                // A comparação no mapa é sempre por distância; só os botões de despacho mudam de ordem.
+                val libera = porLiberacao && livres.isNotEmpty()
+                if (!consultando) Text(
+                    if (libera) "Da equipe que libera antes para a que libera por último, pelo término previsto do último atendimento. Se empatar, a mais próxima." + (if (o.alta) " Prioridade alta fura a fila." else "") else if (comDistancia) (if (porRota.isNotEmpty()) "Da que chega antes para a que demora mais, pelas ruas e com o trânsito de agora (TomTom), a partir da OS de referência de cada equipe. Com ~ é estimativa." else "Da mais próxima para a mais distante, a partir da OS de referência de cada equipe. Distância estimada pelas ruas: linha reta mais $acrescimo%." + if (consulta != null) " O serviço de rotas não respondeu." else "") + if (o.alta) " Prioridade alta fura a fila." else "" else "Ainda não sei quem está mais perto: não localizei o endereço ou falta a posição das equipes.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 val destino = lista.firstNotNullOfOrNull { it.para }
@@ -160,21 +179,28 @@ fun TelaOrdem(id: Long, voltar: () -> Unit, editar: () -> Unit, verEquipes: () -
                     }
                     BotaoTodosNoMaps(lista.filter { it.de != null }.map { it.origem }, o)
                 }
-                lista.forEachIndexed { i, s ->
+                if (livres.isNotEmpty() && !consultando) Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+                    for ((v, nome) in listOf(false to "Mais próxima", true to "Libera antes")) FilterChip(porLiberacao == v, { porLiberacao = v; Ajustes(context).porLiberacao = v }, { Text(nome) })
+                }
+                val ordenada = if (libera) lista.sortedWith(compareBy({ livres[it.equipe.nome]?.livreEm ?: Long.MAX_VALUE }, { minutos(it) ?: Int.MAX_VALUE })) else lista
+                ordenada.forEachIndexed { i, s ->
                     val e = s.equipe
                     val enviar = { despachar(o, e) }
                     val conteudo: @Composable RowScope.() -> Unit = {
                         Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
-                            Text(e.nome + if (i == 0 && s.km != null) (if (porRota.isNotEmpty()) " · chega antes" else " · mais próxima") else "", style = MaterialTheme.typography.titleMedium)
-                            val detalhe = if (sugestoes == null) "" else listOf(
+                            Text(e.nome + if (i == 0 && libera) " · libera antes" else if (i == 0 && s.km != null) (if (porRota.isNotEmpty()) " · chega antes" else " · mais próxima") else "", style = MaterialTheme.typography.titleMedium)
+                            val detalhe = listOf(
                                 percurso(s), s.motivo.ifEmpty { "posição desconhecida" },
                                 if (o.situacao == Situacao.DESPACHADA && o.equipe == e.nome) "equipe atual" else if (s.abertas == 0) "livre" else "entra como aguardando ${s.entra}" + if (s.entra < s.abertas) ", na frente de ${s.abertas - s.entra}" else "",
                             ).filter { it.isNotEmpty() }.joinToString(" · ")
                             if (detalhe.isNotEmpty()) Text(detalhe, style = MaterialTheme.typography.bodySmall)
+                            livres[e.nome]?.takeIf { o.equipe != e.nome || o.situacao == Situacao.NOVA }?.let {
+                                Text((if (it.livre) "Livre agora" else "Libera às ${horaPrevista(it.livreEm, agora)}") + " · começaria esta às ${horaPrevista(it.inicio, agora)}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            }
                         }
                         Icon(if (enviaMensagem) Icons.AutoMirrored.Filled.Send else Icons.AutoMirrored.Filled.ArrowForward, null)
                     }
-                    if (o.situacao == Situacao.NOVA && (i == 0 || !comDistancia)) Button(enviar, Modifier.fillMaxWidth().heightIn(min = 52.dp), content = conteudo)
+                    if (o.situacao == Situacao.NOVA && (i == 0 || !comDistancia && !libera)) Button(enviar, Modifier.fillMaxWidth().heightIn(min = 52.dp), content = conteudo)
                     else OutlinedButton(enviar, Modifier.fillMaxWidth(), content = conteudo)
                     if (s.origem.isNotEmpty() && o.endereco.isNotBlank()) TextButton({ context.abrirTrajeto(s.origem, o) }) {
                         Icon(Icons.Default.Directions, null); Spacer(Modifier.width(8.dp)); Text("Ver trajeto da ${e.nome}")
@@ -291,7 +317,7 @@ private fun EscolherSituacao(o: Ordem, escolhida: String?, escolher: (String?) -
 }
 
 /** Campos do formulário, na ordem do modelo. */
-private fun Ordem.emCampos() = listOf(prioridade, data, tipo, numero, protocolo156, cliente, telefone, endereco, bairro, servico, mensagem)
+private fun Ordem.emCampos() = listOf(prioridade, data, tipo, numero, protocolo156, cliente, telefone, endereco, bairro, servico, mensagem, if (previsao > 0) "$previsao" else "")
 
 @Composable
 fun TelaEditar(id: Long, rascunho: String, voltar: () -> Unit, salvo: (Long) -> Unit) {
@@ -312,7 +338,7 @@ fun TelaEditar(id: Long, rascunho: String, voltar: () -> Unit, salvo: (Long) -> 
         val t = c.map { it.trim() }
         val o = base.copy(
             situacao = if (base.situacao == Situacao.CONFERIR) Situacao.NOVA else base.situacao, prioridade = t[0], data = t[1], tipo = t[2], numero = t[3], protocolo156 = t[4],
-            cliente = t[5], telefone = t[6], endereco = t[7], bairro = t[8], servico = t[9], mensagem = t[10], cidade = PORTO_ALEGRE, alerta = "",
+            cliente = t[5], telefone = t[6], endereco = t[7], bairro = t[8], servico = t[9], mensagem = t[10], previsao = t[11].toIntOrNull() ?: 0, cidade = PORTO_ALEGRE, alerta = "",
         )
         val gravada = banco.salvar(o, if (id == 0L) "Cadastrada manualmente" else if (conferindo) "Conferida e cadastrada" else "Dados editados")
         situacao?.split('|', limit = 2)?.let { (s, e) -> banco.mudar(listOf(gravada), Situacao.valueOf(s), e) }
@@ -344,6 +370,11 @@ fun TelaEditar(id: Long, rascunho: String, voltar: () -> Unit, salvo: (Long) -> 
         campo(8, "Bairro")
         campo(0, "Prioridade")
         campo(2, "Tipo de ocorrência")
+        val doTipo = remember(c[2]) { Ajustes(context).let { prever(0, c[2], it.temposPorTipo, it.tempoPadrao) } }
+        OutlinedTextField(
+            c[11], { v -> c = c.toMutableList().also { it[11] = v.filter(Char::isDigit).take(4) } }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Previsão de atendimento (min)") },
+            supportingText = { Text("Vazio: ${duracao(doTipo.minutos * 60_000L)}, ${doTipo.fonte}.") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        )
         campo(9, "Descrição", linhas = 3)
         campo(5, "Nome")
         campo(6, "Telefone", KeyboardType.Phone)
